@@ -1531,7 +1531,7 @@
             try { await self._spriteCtx.resume(); } catch (_) {}
           }
           const resp = await fetch(encodeURI(JARVIS_SPRITE_URL));
-          if (!resp.ok) return null;
+          if (!resp.ok) { self._spriteMissing = true; return null; }
           const arrBuf = await resp.arrayBuffer();
           self._spriteBuffer = await self._spriteCtx.decodeAudioData(arrBuf);
           return self._spriteBuffer;
@@ -1634,7 +1634,7 @@
             if (ptMale) u.voice = ptMale;
             u.onend = finishSpeech;
             u.onerror = finishSpeech;
-            window.speechSynthesis.speak(u);
+            try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {} window.speechSynthesis.speak(u);
           } catch (err) {
             console.warn("[AZIMUTE][JARVIS] Falha na síntese de voz:", err);
             finishSpeech();
@@ -1664,7 +1664,7 @@
         };
 
         const spriteRange = clipKey && JARVIS_SPRITE_CLIPS[clipKey];
-        if (spriteRange) {
+        if (spriteRange && !self._spriteMissing) {
           self._loadSpriteBuffer().then(function (buf) {
             if (self.isRadioPriorityActive() || !self._isSpeaking) return;
             if (buf && self._spriteCtx) {
@@ -1686,14 +1686,14 @@
                 console.warn("[AZIMUTE][JARVIS] Falha WebAudio sprite:", err);
               }
             }
-            playSpriteHtmlFallback(spriteRange);
+            if (self._spriteMissing) { fallbackSynth(); } else { playSpriteHtmlFallback(spriteRange); }
           }).catch(function () {
-            playSpriteHtmlFallback(spriteRange);
+            if (self._spriteMissing) { fallbackSynth(); } else { playSpriteHtmlFallback(spriteRange); }
           });
           return;
         }
 
-        if (clipKey) {
+        if (clipKey && !self._spriteMissing) {
           try {
             const aud = new Audio("audio/jarvis/" + clipKey + ".mp3");
             aud.volume = 0.88;

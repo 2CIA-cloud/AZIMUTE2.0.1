@@ -7918,7 +7918,7 @@ if (document.readyState === "loading") {
         refreshLeftControls();
         showToast(`${wCode} marcado • Modo WASP ativo.`);
       } else if (actId === "radio_conv_tool") {
-        if (typeof openTeamCommsModal === "function") window.AzTac.openTeamCommsModal();
+        if (window.AzTac && typeof window.AzTac.openTeamCommsModal === "function") window.AzTac.openTeamCommsModal();
       } else if (actId === "copy_qth") {
         const txt = `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7932,7 +7932,7 @@ if (document.readyState === "loading") {
       } else if (actId === "orbit_point") {
         window.AzTac.startMapOrbitAround(c.lng, c.lat);
       } else if (actId === "drone_mode") {
-        if (typeof openDroneMode === "function") window.AzTac.openDroneMode("__FREE__", c);
+        if (window.AzTac && typeof window.AzTac.openDroneMode === "function") window.AzTac.openDroneMode("__FREE__", c);
       }
       return;
     }
@@ -10136,7 +10136,7 @@ if (document.readyState === "loading") {
       try { dead._manualClose = true; dead.close(); } catch (_) {}
     }
     renderOnlineMembersList();
-    if (typeof syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+    if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
 
     const tries = Math.min((tac._mqttRetryCount || 0) + 1, 5);
@@ -10213,7 +10213,7 @@ if (document.readyState === "loading") {
           tac.roomJoined = true;
           if (st) { st.textContent = `AO VIVO: ${tac.roomCode}`; st.style.color = "#4ADE80"; }
           renderOnlineMembersList();
-          if (typeof syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+          if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
           if (typeof syncSinglePttMode === "function") syncSinglePttMode();
           if (tac.myPos) {
             broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: getEffectiveMyStatus() });
@@ -10266,7 +10266,7 @@ if (document.readyState === "loading") {
         tac._enlaceEchoTimeout = null;
         tac.roomJoined = false;
         renderOnlineMembersList();
-        if (typeof syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+        if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
         if (typeof syncSinglePttMode === "function") syncSinglePttMode();
         if (ws._manualClose || !tac.roomCode) return;
         if (st) { st.textContent = "RECONECTANDO..."; st.style.color = "#F59E0B"; }
@@ -11184,7 +11184,7 @@ if (document.readyState === "loading") {
   onClick("azAtakHamburgerBtn", function () {
     scanAndCaptureExistingMaps();
     renderOnlineMembersList();
-    if (typeof renderAllTeamColorSwatches === "function") window.AzTac.renderAllTeamColorSwatches();
+    if (window.AzTac && typeof window.AzTac.renderAllTeamColorSwatches === "function") window.AzTac.renderAllTeamColorSwatches();
     const endBtn = document.getElementById("azEndSessionBtn");
     if (endBtn) endBtn.style.display = tac.roomCode ? "flex" : "none";
     tac.dockOpen = !tac.dockOpen;
@@ -11307,7 +11307,7 @@ if (document.readyState === "loading") {
       else if (act === "drone_mode") {
         disarmAllTacticalTools();
         refreshLeftControls();
-        if (typeof openDroneMode === "function") window.AzTac.openDroneMode(tac.droneFollowUid || "__FREE__");
+        if (window.AzTac && typeof window.AzTac.openDroneMode === "function") window.AzTac.openDroneMode(tac.droneFollowUid || "__FREE__");
       }
       else if (act === "toggle_ruler") {
         const arm = !tac.rulerActive;
@@ -11332,7 +11332,7 @@ if (document.readyState === "loading") {
       } else if (act === "radio_conv_tool") {
         disarmAllTacticalTools();
         refreshLeftControls();
-        if (typeof openTeamCommsModal === "function") window.AzTac.openTeamCommsModal();
+        if (window.AzTac && typeof window.AzTac.openTeamCommsModal === "function") window.AzTac.openTeamCommsModal();
       } else if (act === "planta_tool") {
         disarmAllTacticalTools();
         renderFloorplansListModal();
@@ -12654,7 +12654,7 @@ if (document.readyState === "loading") {
   onClick("azMateFollowDroneBtn", function () {
     document.getElementById("azMateInspectModal").classList.remove("is-open");
     const uid = tac.selectedMateUid;
-    if (uid && typeof openDroneMode === "function") window.AzTac.openDroneMode(uid);
+    if (uid && window.AzTac && typeof window.AzTac.openDroneMode === "function") window.AzTac.openDroneMode(uid);
   });
   onClick("azMateRemoveAudioBtn", function () {
     const uid = tac.selectedMateUid;
@@ -12777,7 +12777,7 @@ if (document.readyState === "loading") {
     document.getElementById("azLiveNetStatus").textContent = "SESSÃO ENCERRADA";
     document.getElementById("azLiveNetStatus").style.color = "#EF4444";
     renderOnlineMembersList();
-    if (typeof syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+    if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
     closeDock();
     showToast("Sessão encerrada.");
