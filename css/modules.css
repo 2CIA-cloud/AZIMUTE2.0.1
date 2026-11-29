@@ -1836,8 +1836,34 @@
     transform: translate3d(-50%, 0, 0) !important;
     max-height: calc(100dvh - 150px) !important;
   }
+  @media (orientation: landscape) {
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed),
+    body.az-drone-landscape-fs #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) {
+      top: 8px !important;
+      left: 50% !important;
+      transform: translate3d(-50%, 0, 0) !important;
+      width: min(560px, calc(100vw - 260px)) !important;
+      max-width: calc(100vw - 24px) !important;
+      max-height: calc(100dvh - 84px) !important;
+      padding: 10px 12px !important;
+      gap: 8px !important;
+    }
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-step-box {
+      padding: 8px 10px !important;
+      gap: 7px !important;
+    }
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-step-head {
+      font-size: 11px !important;
+    }
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-drone-pill-btn,
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-input {
+      min-height: 36px !important;
+      font-size: 11px !important;
+      padding: 6px 10px !important;
+    }
+  }
   body.az-drone-landscape-fs #azDroneSticksLayer {
-    bottom: 10px !important;
+    bottom: 66px !important;
   }
   .az-recon-step-box {
     width: 100%;
@@ -2031,7 +2057,7 @@
     display: none;
     justify-content: space-between;
     align-items: center;
-    padding: 0 12px;
+    padding: 0 12px 0 64px;
   }
   #azDroneSticksLayer.is-open { display: flex !important; }
   .az-drone-stick-pad {
@@ -2121,11 +2147,13 @@
   .az-recon-radius-wrap input[type="range"] { width: 64px; accent-color: #C5A869; }
   #azSectorAnalysisPanel {
     position: fixed;
-    right: 10px;
-    bottom: 92px;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    right: auto;
+    bottom: 74px;
     z-index: 100062;
-    width: 320px;
-    max-width: calc(100vw - 20px);
+    width: 360px;
+    max-width: calc(100vw - 140px);
     max-height: 58vh;
     background: #0D0D0D;
     border: 1.5px solid #C5A869;

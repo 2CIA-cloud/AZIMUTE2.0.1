@@ -239,7 +239,7 @@
             <!-- 2. Unidades (Com Acordeão Expansível de Subpastas: 1ª RPM, 2ª RPM e Especializadas) -->
             <div class="space-y-1">
                 <div class="flex items-center rounded-xl bg-pmmg-card border border-pmmg-border overflow-hidden transition-all"id="pcsb-group-regioes">
-                    <button type="button"onclick="handlePcSidebarRegioesClick()"id="pcsb-btn-regioes"class="pc-sb-item flex-1 px-3 py-2.5 text-left font-bold text-gray-200 hover:text-white flex items-center gap-3 transition-all"title="Unidades PMMG">
+                    <button type="button"onclick="handlePcSidebarRegioesClick()"id="pcsb-btn-regioes"class="pc-sb-item flex-1 px-3 py-2.5 text-left font-bold text-gray-200 hover:text-white flex items-center gap-3 transition-all"title="Unidades">
                         <i data-lucide="shield"class="w-4 h-4 text-pmmg-khaki shrink-0"></i>
                         <span class="pc-sb-label truncate">Unidades</span>
                     </button>
@@ -660,7 +660,7 @@
         <span id="azPttDragHandle" title="Arraste para mover o PTT">⋮⋮</span>
         <button type="button" id="azFloatingMapPttBtn" title="Toque para falar na rede">PTT</button>
       </div>
-      <button type="button" id="azDroneCenterFab" class="az-geo-locate-fab" style="display:none;bottom:192px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;" aria-label="Centralizar no Drone" title="Centralizar no Drone">
+      <button type="button" id="azDroneCenterFab" class="az-geo-locate-fab" style="display:none;bottom:18px;right:62px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;" aria-label="Centralizar no Drone" title="Centralizar no Drone">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
       </button>
       <button type="button" id="azGeoCenterFab" class="az-geo-locate-fab" aria-label="Centralizar na Minha Posicao" title="Centralizar e Alinhar">
@@ -5405,7 +5405,7 @@
             <!-- Topo Compacto da Aba Unidades: Título padronizado + Botão compacto apenas com ícone da Lupa -->
             <div class="space-y-2">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Unidades PMMG</span>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Unidades</span>
                     </div>
 
                 <!-- Campo de Pesquisa Expansível (nos mesmos moldes da busca da Tela Início) -->
@@ -9363,6 +9363,7 @@
       <svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7 7l3 3"/><path d="M17 7l-3 3"/><path d="M7 17l3-3"/><path d="M17 17l-3-3"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
       <span>DRONE</span>
     </button>
+    <span id="azDroneReconPctBadge" style="display:none;font-size:10px;font-family:monospace;font-weight:900;color:#C5A869;background:#161616;border:1px solid #C5A869;border-radius:6px;padding:1px 6px;flex-shrink:0;">0%</span>
     <select id="azDroneTypeSelect" title="Tipo de Drone">
       <option value="tatico">VOO LIVRE</option>
       <option value="escolta">ESCOLTA (EQUIPE)</option>

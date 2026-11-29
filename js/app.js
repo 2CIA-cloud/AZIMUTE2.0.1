@@ -3899,7 +3899,7 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
 
             // 1. ATALHOS PRINCIPAIS DE NAVEGAÇÃO E ABAS GERAIS
             index.push({
-                title: 'Unidades PMMG (1ª RPM, 2ª RPM, Especializadas e 3ª RPM)',
+                title: 'Unidades (1ª RPM, 2ª RPM, Especializadas e 3ª RPM)',
                 category: 'Aba Principal • Unidades',
                 badgeColor: 'bg-pmmg-khakiBadge text-pmmg-khaki border-pmmg-khaki/40',
                 keywords: 'unidades regioes rpm 1 rpm 2 rpm 3 rpm especializadas batalhoes companhias',

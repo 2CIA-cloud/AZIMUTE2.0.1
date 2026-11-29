@@ -4848,13 +4848,20 @@
             nextLat = clamped.lat;
           }
 
+          const pctLive = state.waypoints.length > 0
+            ? Math.min(99, Math.max(1, Math.round((state.wpIdx / state.waypoints.length) * 100)))
+            : 0;
+          const topPctEl = document.getElementById("azDroneReconPctBadge");
+          if (topPctEl) {
+            topPctEl.style.display = "inline-flex";
+            topPctEl.textContent = pctLive + "%";
+          }
           const bgBar = document.getElementById("azReconBgProgressBar");
           if (bgBar && bgBar.style.display !== "none" && state.waypoints.length > 0) {
-            const pct = Math.min(99, Math.max(5, Math.round((state.wpIdx / state.waypoints.length) * 100)));
             const bgTxt = document.getElementById("azReconBgProgressText");
             const bgFill = document.getElementById("azReconBgFill");
-            if (bgTxt) bgTxt.textContent = `RECON EM ANDAMENTO: ${pct}%`;
-            if (bgFill) bgFill.style.width = pct + "%";
+            if (bgTxt) bgTxt.textContent = `RECON EM ANDAMENTO: ${pctLive}%`;
+            if (bgFill) bgFill.style.width = pctLive + "%";
           }
 
           if (typeof window.updateDroneCraftOnMap === "function") {
@@ -4989,6 +4996,8 @@
     }
 
     window.stopReconFlight = function (clearPickHandler) {
+      const topPctEl = document.getElementById("azDroneReconPctBadge");
+      if (topPctEl) { topPctEl.style.display = "none"; topPctEl.textContent = "0%"; }
       if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
       if (state.abortCtrl) { try { state.abortCtrl.abort(); } catch (_) {} state.abortCtrl = null; }
       state.paused = true;

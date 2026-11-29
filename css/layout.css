@@ -774,8 +774,9 @@
   /* PTT Fixado na lateral ESQUERDA DENTRO do mapa, afastado da borda inferior */
   #azFloatingPttGroup {
     position: absolute !important;
-    bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
-    left: 12px !important;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 0, 0) !important;
     right: auto !important;
     top: auto !important;
     z-index: 100045 !important;
@@ -792,8 +793,9 @@
   }
   body.az-map-expanded #azFloatingPttGroup {
     position: absolute !important;
-    bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
-    left: 12px !important;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 0, 0) !important;
     right: auto !important;
     top: auto !important;
     z-index: 100045 !important;
@@ -876,7 +878,8 @@
     body.az-map-expanded #azFloatingPttGroup:not(.is-global-float) {
       position: absolute !important;
       bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-      left: 10px !important;
+      left: 50% !important;
+      transform: translate3d(-50%, 0, 0) !important;
       top: auto !important;
       right: auto !important;
       min-height: 38px !important;
