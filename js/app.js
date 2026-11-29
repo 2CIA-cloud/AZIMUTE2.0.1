@@ -3323,6 +3323,7 @@
             if (viewId === 'unidades') viewId = 'regioes';
             azimuteCurrentViewId = viewId;
 if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
+            if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();
             // No Modo GRID (e geral), exibe os blocos superiores de Telemetria, Orientação e Copiar QTH (#gridModeTacticalCockpit) SOMENTE na Tela Início ('home')
             syncGridCockpitVisibility(viewId);
 

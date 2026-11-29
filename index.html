@@ -644,6 +644,11 @@
             <button type="button" id="azK9ClosePopoverBtn" class="az-k9-mini-btn" aria-label="Fechar">✕</button>
           </div>
         </div>
+        <div id="azK9Modes" style="display:flex;gap:4px;padding:2px;align-items:center;">
+          <span style="font-size:10px;font-weight:700;color:#C5A869;letter-spacing:0.4px;margin-right:2px;">MODAL:</span>
+          <button type="button" class="az-k9-mini-btn" data-k9-mode="pe" style="flex:1;">A PÉ</button>
+          <button type="button" class="az-k9-mini-btn" data-k9-mode="carro" style="flex:1;">CARRO</button>
+        </div>
         <div style="display:flex;gap:4px;padding:0 2px;">
           <button type="button" id="azK9MyPegadasBtn" class="az-k9-mini-btn" style="flex:1;">MINHAS PEGADAS (2KM)</button>
           <button type="button" id="azK9ClearPegadasBtn" class="az-k9-mini-btn is-danger" title="Ocultar pegadas do mapa">OCULTAR PEGADAS</button>
@@ -671,16 +676,16 @@
     <div id="azGeoRouteBox" class="az-geo-collapsible">
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;">
         <div class="az-geo-group" id="azGeoModes">
-          <span class="az-geo-label">Modo:</span>
-          <button type="button" class="az-geo-btn active" data-mode="carro">Carro</button>
-          <button type="button" class="az-geo-btn subtle" data-mode="moto">Moto</button>
-          <button type="button" class="az-geo-btn subtle" data-mode="pe">A pé</button>
+          <span class="az-geo-label">Modal:</span>
+          <button type="button" class="az-geo-btn subtle" data-mode="pe">A PÉ</button>
+          <button type="button" class="az-geo-btn subtle" data-mode="carro">CARRO</button>
+          <button type="button" class="az-geo-btn subtle" data-mode="moto">MOTO</button>
         </div>
         <div class="az-geo-group">
-          <button type="button" id="azGeoRouteNowBtn" class="az-geo-btn blue">Traçar Rota</button>
-          <button type="button" id="azGeoStartNavBtn" class="az-geo-btn green" style="display:none;">
+          <button type="button" id="azGeoRouteNowBtn" class="az-geo-btn" disabled title="Selecione A PÉ ou CARRO primeiro">GERAR ROTA</button>
+          <button type="button" id="azGeoStartNavBtn" class="az-geo-btn active" disabled style="display:none;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg>
-            <span>Iniciar</span>
+            <span>INICIAR ROTA</span>
           </button>
         </div>
       </div>
@@ -1474,6 +1479,14 @@
                     </div>
                 </div>
 
+                <div id="homeJurisdictionBanner" class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki block">Unidade / Cia da Área (GPS)</span>
+                        <strong id="homeQuickArea" class="text-xs sm:text-sm font-mono font-extrabold text-white block truncate">Aguardando confirmação de bairro/GPS</strong>
+                    </div>
+                    <span id="homeQuickRadio" class="text-[10px] font-mono font-bold text-pmmg-gold bg-[#161616] px-2 py-1 rounded-lg border border-[#262626] shrink-0">Aguardando GPS</span>
+                </div>
+
                 <div id="homeNearestSupportCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <!-- a) Unidade Policial mais próxima (Regra silenciosa de BSC 14h-23h nos bastidores) -->
                     <div id="homeSupportPoliceCard" class="bg-pmmg-dark p-2.5 rounded-xl border border-pmmg-border border-l-4 border-l-pmmg-khaki flex items-center justify-between gap-2">
@@ -1531,7 +1544,6 @@
                 <div class="hidden">
                     <span id="homeGpsBadge"><span id="homeGpsDot"></span><span id="homeGpsStatusText"></span></span>
                     <span id="homeQuickQth"></span><span id="homeQuickSuburb"></span>
-                    <span id="homeQuickRadio"></span><span id="homeQuickArea"></span>
                     <span id="homeHospDistBadge"></span><span id="homeQuickHospName"></span>
                     <span id="homeQuickHospEta"></span><a id="homeBtnHospRoute" href="#"></a><a id="btnHomePillExactLoc" href="#"></a>
                 </div>
@@ -5473,8 +5485,8 @@
                 </div>
             </div>
 
-            <!-- ABAIXO DA RMBH: ESPECIALIZADAS E ESTÁDIOS -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- ABAIXO DA RMBH: ESPECIALIZADAS -->
+            <div class="grid grid-cols-1 gap-3.5">
                 <!-- ESPECIALIZADAS -->
                 <div onclick="showView('especializadas')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
                     <div class="space-y-1">
@@ -5487,22 +5499,6 @@
                     </div>
                     <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-khaki">
                         <span>10 Unidades</span>
-                        <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
-                    </div>
-                </div>
-
-                <!-- ESTÁDIOS -->
-                <div onclick="showView('estadios')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
-                    <div class="space-y-1">
-                        <div class="flex justify-between items-center">
-                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2 py-0.5 rounded border border-pmmg-gold/30 uppercase">Grandes Eventos</span>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-gold transition-colors"></i>
-                        </div>
-                        <h3 class="text-lg sm:text-xl font-military text-pmmg-gold uppercase font-bold tracking-wide leading-none pt-0.5">Estádios</h3>
-                        <p class="text-xs text-gray-400">Mineirão, Arena MRV e Independência — Setores, Portões e RPAS</p>
-                    </div>
-                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-gold">
-                        <span>3 Arenas</span>
                         <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                     </div>
                 </div>
@@ -9392,72 +9388,67 @@
     <button type="button" class="az-drone-pill-btn is-sky" id="azEscoltaOrbitTeamBtn" title="Orbitar equipe ou aliado selecionado">ORBITAR EQUIPE</button>
   </div>
   <div id="azDroneReconRow" aria-label="Controles Drone de Reconhecimento">
-    <!-- Etapa 1: Área -->
+    <!-- Etapa 1: O que buscar + Nível -->
     <div class="az-recon-step-box">
-      <div class="az-recon-step-head">1. Área (Círculo ou Retângulo)</div>
-      <div style="display:flex;gap:4px;width:100%;align-items:center;">
-        <input type="text" id="azReconDestInput" class="az-recon-input" style="flex:1;" placeholder="Bairro/Setor (ex: Serra, Prado)" autocomplete="off" />
-        <button type="button" class="az-drone-pill-btn is-sky" id="azReconDestSearchBtn" title="Mover área para o bairro digitado">IR</button>
-        <input type="text" id="azReconTargetInput" class="az-recon-input" style="flex:1;" placeholder="Alvo (ex: Arauto)" autocomplete="off" />
+      <div class="az-recon-step-head">1. Alvo e Nível</div>
+      <div style="position:relative;display:flex;gap:4px;width:100%;align-items:center;">
+        <input type="text" id="azReconDestInput" class="az-recon-input" style="flex:1;" placeholder="Endereço ou bairro (ex: Arauto, Prado)" autocomplete="off" />
+        <button type="button" class="az-drone-pill-btn is-sky" id="azReconDestSearchBtn" title="Buscar endereço ou bairro">IR</button>
+        <input type="text" id="azReconTargetInput" class="az-recon-input" style="flex:1;" placeholder="O que buscar (ex: beco, saída)" autocomplete="off" />
+        <div id="azReconAddressSuggestions" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:100090;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;max-height:160px;overflow-y:auto;margin-top:3px;"></div>
       </div>
-      <div style="display:flex;gap:4px;width:100%;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="az-drone-pill-btn is-sky" id="azReconCircleBtn" title="Definir área circular no mapa">CÍRCULO</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconRectBtn" title="Definir quadrante retangular no mapa">RETÂNGULO</button>
-        <span class="az-recon-radius-wrap" id="azReconRadiusWrap" title="Raio do setor circular (até 50 km²)">
-          <span>R:</span>
-          <input type="range" id="azReconRadiusSlider" min="100" max="3990" step="50" value="500" />
-          <span id="azReconRadiusVal">500m (0.8km²)</span>
-        </span>
-        <span class="az-recon-eta-badge" id="azReconEtaBadge" title="Tempo estimado da missão">~00:30</span>
-        <span class="az-recon-eta-badge" id="azReconPhaseBadge" style="color:#C5A869;border-color:rgba(197,168,105,0.45);background:rgba(197,168,105,0.12);">PRONTO</span>
-      </div>
-      <div class="az-recon-step-desc">Define o perímetro no mapa e minimiza esta gaveta para marcação livre.</div>
-    </div>
-
-    <!-- Etapa 2: Nível -->
-    <div class="az-recon-step-box">
-      <div class="az-recon-step-head">2. Nível (Superficial, Detalhada ou Minuciosa)</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%;">
-        <button type="button" class="az-drone-pill-btn" data-recon-depth="superficial" title="Vias principais, clima e área">SUPERFICIAL</button>
-        <button type="button" class="az-drone-pill-btn is-active" data-recon-depth="tatica" title="Superficial + malha, becos, sem saída e cerco">DETALHADA</button>
-        <button type="button" class="az-drone-pill-btn" data-recon-depth="minuciosa" title="Detalhada + raio-X completo de becos">MINUCIOSA</button>
+        <button type="button" class="az-drone-pill-btn" data-recon-depth="superficial">SUPERFICIAL</button>
+        <button type="button" class="az-drone-pill-btn is-active" data-recon-depth="tatica">DETALHADA</button>
+        <button type="button" class="az-drone-pill-btn" data-recon-depth="minuciosa">MINUCIOSA</button>
       </div>
-      <div id="azReconCriteriaGrid" style="display:flex;flex-wrap:wrap;gap:6px;width:100%;font-size:8.5px;color:#E5E7EB;padding:3px 4px;background:#0D0D0D;border:1px solid rgba(197,168,105,0.2);border-radius:6px;">
+      <div id="azReconCriteriaGrid" style="display:flex;flex-wrap:wrap;gap:6px;width:100%;font-size:8.5px;color:#E5E7EB;padding:3px 4px;background:#0D0D0D;border:1px solid #262626;border-radius:6px;">
         <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritMalha" checked />Vias</label>
         <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritBecos" checked />Becos/Escadas</label>
         <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritSemSaida" checked />Sem Saída</label>
         <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritCerco" checked />Cerco B1..Bn</label>
-        <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritRaioX" />Raio-X Becos</label>
-        <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritVoz" checked />Voz J.A.R.V.I.S.</label>
+        <label style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" id="azReconCritVoz" checked />Alertas de Voz</label>
       </div>
-      <div class="az-recon-step-desc" id="azReconDepthDesc">Detalhada: análise intermediária de vias e pontos.</div>
     </div>
 
-    <!-- Etapa 3: Execução -->
+    <!-- Etapa 2: Área com + e - -->
     <div class="az-recon-step-box">
-      <div class="az-recon-step-head">3. Execução (Ao vivo ou Segundo Plano)</div>
+      <div class="az-recon-step-head">2. Área</div>
       <div style="display:flex;gap:4px;width:100%;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="az-drone-pill-btn is-sky" id="azReconSweepBtn" style="background-color:#C5A869;color:#0D0D0D;border-color:#C5A869;font-weight:900;" title="Iniciar Reconhecimento">INICIAR RECON</button>
+        <button type="button" class="az-drone-pill-btn is-sky" id="azReconCircleBtn">CÍRCULO</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconRectBtn">RETÂNGULO</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconAreaMinusBtn" style="min-width:28px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Reduzir área">−</button>
+        <span id="azReconRadiusVal" style="font-size:10px;font-family:monospace;font-weight:700;color:#E0E0E0;">500m (0.8km²)</span>
+        <button type="button" class="az-drone-pill-btn" id="azReconAreaPlusBtn" style="min-width:28px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Ampliar área">+</button>
+        <span class="az-recon-eta-badge" id="azReconEtaBadge" title="Tempo estimado">~00:30</span>
+        <span class="az-recon-eta-badge" id="azReconPhaseBadge" style="color:#C5A869;border-color:#C5A869;background:#161616;">PRONTO</span>
+      </div>
+    </div>
+
+    <!-- Etapa 3: Visão, Controles e INICIAR por último -->
+    <div class="az-recon-step-box">
+      <div class="az-recon-step-head">3. Voo e Início</div>
+      <div style="display:flex;gap:4px;width:100%;align-items:center;flex-wrap:wrap;">
         <select id="azReconExecModeSelect" class="az-recon-input" style="max-width:118px;font-size:8.5px;" title="Modo de execução">
           <option value="live">Ao vivo (Mapa)</option>
           <option value="bg">Segundo Plano</option>
         </select>
-        <button type="button" class="az-drone-pill-btn is-active" data-recon-speed="1" title="Velocidade normal 1x">1x</button>
-        <button type="button" class="az-drone-pill-btn" data-recon-speed="2" title="Velocidade rápida 2x">2x</button>
+        <button type="button" class="az-drone-pill-btn is-active" data-recon-speed="1" title="Velocidade 1x">1X</button>
         <button type="button" class="az-drone-pill-btn" id="azReconSpeedDownBtn" title="Desacelerar voo">−</button>
-        <span class="az-recon-eta-badge" id="azReconSpeedLabel" style="min-width:30px;text-align:center;">1x</span>
+        <span class="az-recon-eta-badge" id="azReconSpeedLabel" style="min-width:30px;text-align:center;">1X</span>
         <button type="button" class="az-drone-pill-btn" id="azReconSpeedUpBtn" title="Acelerar voo">+</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconVisionToggleBtn" title="Alternar entre Satélite e Mapa Claro">SATÉLITE</button>
       </div>
       <div style="display:flex;gap:4px;width:100%;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="az-drone-pill-btn" id="azReconOrbitPerimBtn" title="Orbitar perímetro do setor">PERÍM.</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconOrbitPtBtn" title="Orbitar 360° o ponto atual">ORB. PT</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconPauseBtn" title="Pausar ou retomar piloto automático">PAUSAR</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconAltUpBtn" title="Subir altitude">ALT+</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconAltDownBtn" title="Descer altitude">ALT-</button>
-        <button type="button" class="az-drone-pill-btn" id="azReconRthBtn" title="Retornar imediatamente à origem">RETORNAR</button>
-        <button type="button" class="az-drone-pill-btn is-sky" id="azReconAnalysisBtn" title="Abrir caixa ANÁLISE">ANÁLISE</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconOrbitPerimBtn">PERÍM.</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconOrbitPtBtn">ORB. PT</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconPauseBtn">PAUSAR</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconAltUpBtn">ALT+</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconAltDownBtn">ALT-</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconRthBtn">RETORNAR</button>
+        <button type="button" class="az-drone-pill-btn is-sky" id="azReconAnalysisBtn">ANÁLISE</button>
+        <button type="button" class="az-drone-pill-btn is-sky" id="azReconSweepBtn" style="background-color:#C5A869;color:#0D0D0D;border-color:#C5A869;font-weight:900;margin-left:auto;">INICIAR</button>
       </div>
-      <div class="az-recon-step-desc">Ao vivo acompanha o voo no mapa; Segundo Plano gera o relatório sem mover a tela.</div>
     </div>
   </div>
   <div class="az-drone-act-row" id="azDroneMainToolsRow">
@@ -9527,9 +9518,9 @@
 <!-- Barra compacta pós-marcação de área (libera 100% do mapa até confirmar) -->
 <div id="azReconConfirmAreaBar" style="display:none;position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:100064;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:999px;padding:6px 10px;align-items:center;gap:6px;">
   <span id="azReconConfirmInfo" style="font-size:10px;font-weight:900;color:#C5A869;white-space:nowrap;">Toque no mapa</span>
-  <button type="button" class="az-drone-pill-btn" id="azReconFloatMinusBtn" style="min-width:26px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Reduzir área">−</button>
-  <input type="range" id="azReconFloatRadius" min="100" max="3990" step="50" value="500" style="width:68px;accent-color:#C5A869;" />
-  <button type="button" class="az-drone-pill-btn" id="azReconFloatPlusBtn" style="min-width:26px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Ampliar área">+</button>
+  <button type="button" class="az-drone-pill-btn" id="azReconFloatMinusBtn" style="min-width:28px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Reduzir área">−</button>
+  <span id="azReconEtaOutside" style="font-size:10px;font-family:monospace;font-weight:900;color:#FFFFFF;background:#161616;border:1px solid #262626;border-radius:6px;padding:2px 6px;white-space:nowrap;">~00:30</span>
+  <button type="button" class="az-drone-pill-btn" id="azReconFloatPlusBtn" style="min-width:28px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Ampliar área">+</button>
   <button type="button" class="az-drone-pill-btn" id="azReconConfirmOkBtn" style="background-color:#C5A869;color:#0D0D0D;border-color:#C5A869;font-weight:900;">OK</button>
 </div>
 
