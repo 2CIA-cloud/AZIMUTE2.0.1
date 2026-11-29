@@ -4620,3 +4620,30 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
     bind();
   }
 })();
+
+
+window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, km, min) {
+  const card = document.getElementById("azRouteBriefingCard");
+  if (!card) return;
+  card.style.display = "block";
+  card.innerHTML = `<strong style="color:#C5A869;">BRIEFING DO TRAJETO:</strong> ${String(destName || "Destino").replace(/</g,"&lt;")} (${km} km • ~${min} min) • Consultando clima e apoio...`;
+  let weatherTxt = "Clima offline — verificar rede";
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, 3500);
+    const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${Number(destLat).toFixed(4)}&longitude=${Number(destLng).toFixed(4)}&current=temperature_2m,precipitation,wind_speed_10m&timezone=America/Sao_Paulo`;
+    const res = await fetch(wUrl, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const wj = await res.json();
+      const cur = wj && wj.current;
+      if (cur) {
+        const rainTxt = Number(cur.precipitation) > 0 ? `Chuva ${cur.precipitation}mm` : "Sem chuva";
+        weatherTxt = `${Math.round(cur.temperature_2m)}°C • ${rainTxt} • Vento ${Math.round(cur.wind_speed_10m)} km/h`;
+      }
+    }
+  } catch (_) {}
+  const areaEl = document.getElementById("homeQuickArea");
+  const areaTxt = areaEl ? areaEl.textContent.trim() : "Setor ativo";
+  card.innerHTML = `<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;"><strong style="color:#C5A869;">BRIEFING PRE-SAIDA</strong><span>${km} km • ~${min} min</span></div><div><strong>Clima no destino:</strong> ${weatherTxt}</div><div><strong>Area/Unidade:</strong> ${String(areaTxt).replace(/</g,"&lt;")}</div>`;
+};

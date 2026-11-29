@@ -2348,6 +2348,8 @@ if (window.__azimuteGeoInitialized) {
     }
 
     if (recenterNavBtn) recenterNavBtn.style.display = "none";
+    const brCard = document.getElementById("azRouteBriefingCard");
+    if (brCard) brCard.style.display = "none";
     if (tbtBar) tbtBar.classList.add("is-active");
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -2438,12 +2440,38 @@ if (window.__azimuteGeoInitialized) {
     const nextLabel = distMeters > 0 ? `Em ${distMeters} m • ${actionText}` : actionText;
     const syncedVia = readSyncedStreetFromLocationCard() || cachedCurrentStreet || "Via atual";
 
+    let routePct = 0;
+    if (Array.isArray(activeRouteCoords) && activeRouteCoords.length >= 2) {
+      let totalLen = 0;
+      const segLens = [];
+      for (let i = 1; i < activeRouteCoords.length; i++) {
+        const dSeg = calcDistanceKm(activeRouteCoords[i - 1][0], activeRouteCoords[i - 1][1], activeRouteCoords[i][0], activeRouteCoords[i][1]);
+        segLens.push(dSeg);
+        totalLen += dSeg;
+      }
+      let bestSeg = 0, bestProjD = Infinity, cumToSeg = 0, bestCum = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        const a = activeRouteCoords[i], b = activeRouteCoords[i + 1];
+        const dx = b[1] - a[1], dy = b[0] - a[0];
+        const len2 = dx * dx + dy * dy;
+        const tProj = len2 > 0 ? Math.max(0, Math.min(1, ((lastPos[1] - a[1]) * dx + (lastPos[0] - a[0]) * dy) / len2)) : 0;
+        const pLat = a[0] + dy * tProj, pLng = a[1] + dx * tProj;
+        const dp = calcDistanceKm(lastPos[0], lastPos[1], pLat, pLng);
+        if (dp < bestProjD) {
+          bestProjD = dp;
+          bestSeg = i;
+          bestCum = cumToSeg + segLens[i] * tProj;
+        }
+        cumToSeg += segLens[i];
+      }
+      if (totalLen > 0.01) routePct = Math.min(99, Math.max(0, Math.round((bestCum / totalLen) * 100)));
+    }
     const tbtMetaEl = document.getElementById("azGeoTbtMeta");
     const remMin = Math.max(1, Math.round((distToDestKm / (currentTravelMode === "pe" ? 4.8 : currentTravelMode === "moto" ? 42 : 34)) * 60));
     const remDistStr = distToDestKm < 1 ? `${Math.round(distToDestKm * 1000)} m` : `${distToDestKm.toFixed(1).replace(".", ",")} km`;
     if (tbtNextEl) tbtNextEl.textContent = nextLabel;
     if (tbtCurrentEl) tbtCurrentEl.textContent = `Via atual: ${syncedVia}`;
-    if (tbtMetaEl) tbtMetaEl.textContent = `${remMin} min • ${remDistStr}`;
+    if (tbtMetaEl) tbtMetaEl.textContent = `${routePct}% • ${remMin} min • ${remDistStr}`;
     if (radarNextStepEl) radarNextStepEl.textContent = nextLabel;
     if (radarCurrentViaEl) radarCurrentViaEl.textContent = syncedVia;
   }
@@ -2487,6 +2515,8 @@ if (window.__azimuteGeoInitialized) {
         duration: 300
       });
       if (recenterNavBtn) recenterNavBtn.style.display = "none";
+    const brCard = document.getElementById("azRouteBriefingCard");
+    if (brCard) brCard.style.display = "none";
       if (tbtBar) tbtBar.classList.remove("is-active");
       if (typeof window._azClearTacRouteOnly === "function") window._azClearTacRouteOnly();
       if (startNavBtn) {
@@ -2591,6 +2621,9 @@ if (window.__azimuteGeoInitialized) {
     const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
 
     targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${min} min]</strong>`;
+    if (typeof window.azimuteBuildRouteBriefing === "function") {
+      window.azimuteBuildRouteBriefing(destLat, destLng, destName, km, min);
+    }
 
     if (startNavBtn) {
       startNavBtn.disabled = false;
@@ -2608,6 +2641,8 @@ if (window.__azimuteGeoInitialized) {
       activeRouteCoords.forEach(([lat, lng]) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, { padding: 48, pitch: 0, maxZoom: 16 });
       if (recenterNavBtn) recenterNavBtn.style.display = "none";
+    const brCard = document.getElementById("azRouteBriefingCard");
+    if (brCard) brCard.style.display = "none";
     if (tbtBar) tbtBar.classList.add("is-active");
       updateTurnByTurnProgress();
       window.azimuteUpdateRadarHudVisibility();
@@ -2906,6 +2941,8 @@ if (window.__azimuteGeoInitialized) {
       });
     }
     if (recenterNavBtn) recenterNavBtn.style.display = "none";
+    const brCard = document.getElementById("azRouteBriefingCard");
+    if (brCard) brCard.style.display = "none";
     if (routeBox) routeBox.classList.remove("is-open");
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -2925,6 +2962,297 @@ if (window.__azimuteGeoInitialized) {
     window.azimuteClearDestinationAndRoute();
   });
 
+
+  /* =====================================================================
+     BLOCO 1: IMPORTADOR/EXPORTADOR KML & GEOJSON + CAO DE BUSCA INDEPENDENTE
+     ===================================================================== */
+  (function initCustomGisAndGroundSearch() {
+    let customGisFc = { type: "FeatureCollection", features: [] };
+
+    function ensureCustomGisLayers(m) {
+      if (!m || !m.isStyleLoaded || !m.isStyleLoaded()) return false;
+      try {
+        if (!m.getSource("az-custom-gis-src")) {
+          m.addSource("az-custom-gis-src", { type: "geojson", data: customGisFc });
+        }
+        if (!m.getLayer("az-custom-gis-fill")) {
+          m.addLayer({
+            id: "az-custom-gis-fill", type: "fill", source: "az-custom-gis-src",
+            filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+            paint: { "fill-color": "#C5A869", "fill-opacity": 0.1 }
+          });
+        }
+        if (!m.getLayer("az-custom-gis-line")) {
+          m.addLayer({
+            id: "az-custom-gis-line", type: "line", source: "az-custom-gis-src",
+            paint: { "line-color": "#C5A869", "line-width": 3 }
+          });
+        }
+        if (!m.getLayer("az-custom-gis-pts")) {
+          m.addLayer({
+            id: "az-custom-gis-pts", type: "circle", source: "az-custom-gis-src",
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: { "circle-radius": 6, "circle-color": "#C5A869", "circle-stroke-color": "#010101", "circle-stroke-width": 2 }
+          });
+        }
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function parseKmlToGeoJson(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+      const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
+      const feats = [];
+      const parseCoords = function (str) {
+        return String(str || "").trim().split(/\s+/).map(function (tok) {
+          const p = tok.split(",");
+          const lng = parseFloat(p[0]), lat = parseFloat(p[1]);
+          return (Number.isFinite(lng) && Number.isFinite(lat)) ? [lng, lat] : null;
+        }).filter(Boolean);
+      };
+      placemarks.forEach(function (pm) {
+        const nameEl = pm.getElementsByTagName("name")[0];
+        const name = nameEl ? nameEl.textContent.trim() : "KML";
+        const pt = pm.getElementsByTagName("Point")[0];
+        const ln = pm.getElementsByTagName("LineString")[0];
+        const pg = pm.getElementsByTagName("Polygon")[0];
+        if (pt) {
+          const cs = parseCoords((pt.getElementsByTagName("coordinates")[0] || {}).textContent);
+          if (cs[0]) feats.push({ type: "Feature", geometry: { type: "Point", coordinates: cs[0] }, properties: { name: name } });
+        } else if (ln) {
+          const cs = parseCoords((ln.getElementsByTagName("coordinates")[0] || {}).textContent);
+          if (cs.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: cs }, properties: { name: name } });
+        } else if (pg) {
+          const cs = parseCoords((pg.getElementsByTagName("coordinates")[0] || {}).textContent);
+          if (cs.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [cs] }, properties: { name: name } });
+        }
+      });
+      return { type: "FeatureCollection", features: feats };
+    }
+
+    function renderCustomGisOnMap() {
+      const m = getActiveMap();
+      if (!m) return;
+      if (!ensureCustomGisLayers(m)) { m.once("idle", renderCustomGisOnMap); return; }
+      m.getSource("az-custom-gis-src").setData(customGisFc);
+      if (customGisFc.features.length && typeof maplibregl !== "undefined") {
+        const b = new maplibregl.LngLatBounds();
+        const walk = function (c) {
+          if (Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number") b.extend(c);
+          else if (Array.isArray(c)) c.forEach(walk);
+        };
+        customGisFc.features.forEach(function (f) { if (f.geometry) walk(f.geometry.coordinates); });
+        if (!b.isEmpty()) m.fitBounds(b, { padding: 48, maxZoom: 16.5, duration: 400 });
+      }
+    }
+
+    function buildMapExportCollection() {
+      const feats = customGisFc.features.slice();
+      (tac.pins || []).forEach(function (p) {
+        if (Number.isFinite(p.lng) && Number.isFinite(p.lat)) {
+          feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { name: p.label || "Alfinete", type: p.type || "pin" } });
+        }
+      });
+      if (Array.isArray(activeRouteCoords) && activeRouteCoords.length >= 2) {
+        feats.push({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: activeRouteCoords.map(function (c) { return [c[1], c[0]]; }) },
+          properties: { name: (activeRouteDest && activeRouteDest.name) || "Rota Ativa" }
+        });
+      }
+      return { type: "FeatureCollection", features: feats };
+    }
+
+    function downloadGisBlob(filename, text, mime) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {} }, 600);
+    }
+
+    const impBtn = document.getElementById("azGisImportBtn");
+    const impInp = document.getElementById("azGisImportInput");
+    if (impBtn && impInp) {
+      impBtn.addEventListener("click", function () { impInp.click(); });
+      impInp.addEventListener("change", function () {
+        const file = impInp.files && impInp.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const raw = String(reader.result || "");
+            if (file.name.toLowerCase().endsWith(".kml") || raw.trim().startsWith("<")) {
+              customGisFc = parseKmlToGeoJson(raw);
+            } else {
+              const parsed = JSON.parse(raw);
+              customGisFc = parsed.type === "FeatureCollection" ? parsed : { type: "FeatureCollection", features: [parsed] };
+            }
+            renderCustomGisOnMap();
+            showToast(`GIS carregado: ${customGisFc.features.length} elemento(s).`);
+          } catch (_) {
+            showToast("Arquivo KML/GeoJSON invalido.");
+          }
+          impInp.value = "";
+        };
+        reader.readAsText(file);
+      });
+    }
+    const clrGisBtn = document.getElementById("azGisClearBtn");
+    if (clrGisBtn) {
+      clrGisBtn.addEventListener("click", function () {
+        customGisFc = { type: "FeatureCollection", features: [] };
+        renderCustomGisOnMap();
+        showToast("Camada GIS limpa.");
+      });
+    }
+    const expGjBtn = document.getElementById("azGisExportGeoJsonBtn");
+    if (expGjBtn) {
+      expGjBtn.addEventListener("click", function () {
+        const fc = buildMapExportCollection();
+        downloadGisBlob("AZIMUTE_GIS.geojson", JSON.stringify(fc, null, 2), "application/geo+json;charset=utf-8");
+        showToast("GeoJSON exportado.");
+      });
+    }
+    const expKmlBtn = document.getElementById("azGisExportKmlBtn");
+    if (expKmlBtn) {
+      expKmlBtn.addEventListener("click", function () {
+        const fc = buildMapExportCollection();
+        const esc = function (s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+        const pms = fc.features.map(function (f) {
+          const nm = esc((f.properties && f.properties.name) || "Item");
+          if (!f.geometry) return "";
+          if (f.geometry.type === "Point") return `<Placemark><name>${nm}</name><Point><coordinates>${f.geometry.coordinates[0]},${f.geometry.coordinates[1]},0</coordinates></Point></Placemark>`;
+          if (f.geometry.type === "LineString") return `<Placemark><name>${nm}</name><LineString><coordinates>${f.geometry.coordinates.map(function(c){return c[0]+","+c[1]+",0";}).join(" ")}</coordinates></LineString></Placemark>`;
+          return "";
+        }).join("\n");
+        downloadGisBlob("AZIMUTE_GIS.kml", `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>AZIMUTE</name>\n${pms}\n</Document></kml>`, "application/vnd.google-earth.kml+xml;charset=utf-8");
+        showToast("KML exportado.");
+      });
+    }
+
+    // Independent Ground Search (Cao de Busca)
+    let gsCenter = null;
+    let gsRadiusM = 400;
+    let gsPickArmed = false;
+
+    function buildCircleCoords(cLng, cLat, radM) {
+      const pts = [];
+      const earth = 6371000;
+      const latR = (cLat * Math.PI) / 180;
+      for (let i = 0; i <= 48; i++) {
+        const ang = (i / 48) * Math.PI * 2;
+        const dLat = (radM * Math.cos(ang)) / earth;
+        const dLng = (radM * Math.sin(ang)) / (earth * Math.cos(latR));
+        pts.push([cLng + (dLng * 180) / Math.PI, cLat + (dLat * 180) / Math.PI]);
+      }
+      return pts;
+    }
+
+    function renderGroundSearchCircle() {
+      const m = getActiveMap();
+      if (!m || !m.isStyleLoaded || !m.isStyleLoaded()) return;
+      if (!m.getSource("az-ground-search-src")) {
+        m.addSource("az-ground-search-src", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({ id: "az-ground-search-fill", type: "fill", source: "az-ground-search-src", paint: { "fill-color": "#C5A869", "fill-opacity": 0.08 } });
+        m.addLayer({ id: "az-ground-search-line", type: "line", source: "az-ground-search-src", paint: { "line-color": "#C5A869", "line-width": 2.8, "line-dasharray": [3, 2] } });
+      }
+      const fc = gsCenter
+        ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [buildCircleCoords(gsCenter.lng, gsCenter.lat, gsRadiusM)] }, properties: {} }] }
+        : { type: "FeatureCollection", features: [] };
+      m.getSource("az-ground-search-src").setData(fc);
+      const lbl = document.getElementById("azGsRadiusLbl");
+      if (lbl) {
+        const area = (Math.PI * Math.pow(gsRadiusM / 1000, 2)).toFixed(2);
+        lbl.textContent = `${gsRadiusM}m (${area} km²)`;
+      }
+    }
+
+    async function scanGroundSector() {
+      if (!gsCenter) return;
+      renderGroundSearchCircle();
+      const sumEl = document.getElementById("azGsResultsSummary");
+      if (sumEl) sumEl.textContent = "Varrendo vias e acessos no setor terrestre...";
+      const streets = new Set();
+      try {
+        const q = `[out:json][timeout:6];way(around:${gsRadiusM},${gsCenter.lat},${gsCenter.lng})["highway"]["name"];out tags;`;
+        const res = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: "data=" + encodeURIComponent(q)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          (data.elements || []).forEach(function (el) {
+            if (el.tags && el.tags.name) streets.add(el.tags.name);
+          });
+        }
+      } catch (_) {}
+      const list = Array.from(streets).slice(0, 12);
+      if (sumEl) {
+        sumEl.innerHTML = list.length
+          ? `<strong>${streets.size} via(s)</strong> no setor: ${list.join(", ")}`
+          : "Leitura local concluida (sem rede para Overpass ou nenhuma via nomeada).";
+      }
+    }
+
+    const gsBtn = document.getElementById("azGroundSearchBtn");
+    const gsPanel = document.getElementById("azGroundSearchPanel");
+    if (gsBtn && gsPanel) {
+      gsBtn.addEventListener("click", function () {
+        const open = gsPanel.style.display === "none" || !gsPanel.style.display;
+        gsPanel.style.display = open ? "block" : "none";
+        gsBtn.classList.toggle("active", open);
+        if (open && !gsCenter) {
+          const m = getActiveMap();
+          if (m && typeof m.getCenter === "function") {
+            const c = m.getCenter();
+            gsCenter = { lat: c.lat, lng: c.lng };
+            scanGroundSector();
+          }
+        }
+      });
+    }
+    const gsPick = document.getElementById("azGsPickMapBtn");
+    if (gsPick) {
+      gsPick.addEventListener("click", function () {
+        gsPickArmed = true;
+        showToast("Toque no mapa para posicionar o setor do Cao de Busca.");
+        const m = getActiveMap();
+        if (m && !m._azGsClickBound) {
+          m._azGsClickBound = true;
+          m.on("click", function (ev) {
+            if (!gsPickArmed) return;
+            gsPickArmed = false;
+            gsCenter = { lat: ev.lngLat.lat, lng: ev.lngLat.lng };
+            scanGroundSector();
+          });
+        }
+      });
+    }
+    const gsMinus = document.getElementById("azGsMinusBtn");
+    const gsPlus = document.getElementById("azGsPlusBtn");
+    const gsClear = document.getElementById("azGsClearBtn");
+    const gsDrop = document.getElementById("azGsDropPinBtn");
+    if (gsMinus) gsMinus.addEventListener("click", function () { gsRadiusM = Math.max(150, gsRadiusM - 100); scanGroundSector(); });
+    if (gsPlus) gsPlus.addEventListener("click", function () { gsRadiusM = Math.min(3000, gsRadiusM + 100); scanGroundSector(); });
+    if (gsClear) gsClear.addEventListener("click", function () {
+      gsCenter = null; gsPickArmed = false;
+      renderGroundSearchCircle();
+      const sumEl = document.getElementById("azGsResultsSummary");
+      if (sumEl) sumEl.textContent = "Setor limpo.";
+    });
+    if (gsDrop) gsDrop.addEventListener("click", function () {
+      if (!gsCenter) return;
+      if (typeof window.addTacticalPin === "function") {
+        window.addTacticalPin(gsCenter.lat, gsCenter.lng, "Setor Busca", "pin");
+      } else if (typeof showDestinationOnMap === "function") {
+        showDestinationOnMap("Setor Cao de Busca", `${gsRadiusM}m`, gsCenter.lat, gsCenter.lng);
+      }
+      showToast("Alfinete marcado no centro do setor.");
+    });
+  })();
   function normalizeSearchText(str) {
     return String(str || "")
       .normalize("NFD")
@@ -7933,11 +8261,17 @@ if (document.readyState === "loading") {
       const db = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
       const azStr = String(Math.round(db.bearing)).padStart(3, "0") + "°";
       const distStr = formatDistance(db.dist);
-      const modeTag = t._groundModeKey === "foot" ? "A PE" : t._groundModeKey === "driving" ? "CARRO" : "";
+      const modeTag = t._groundModeKey === "vetor" ? "VETOR" : (t._groundModeKey === "foot" ? "A PE" : t._groundModeKey === "driving" ? "CARRO" : "");
+      const activeMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : "pe") || "pe";
+      const spdMps = (t._groundModeKey === "foot" || (t._groundModeKey === "vetor" && activeMode === "pe"))
+        ? 1.39
+        : (activeMode === "moto" ? 11.5 : (Number(tac.mySpeedMps) > 2 ? Number(tac.mySpeedMps) : 9.4));
+      const etaDistM = (Number.isFinite(t._groundDistM) && t._groundDistM > 0) ? t._groundDistM : db.dist;
+      const etaMin = Math.max(1, Math.round((etaDistM / spdMps) / 60));
       const statsText = t._groundNeedMode
         ? `AZ ${azStr} • SELECIONE A PE OU CARRO`
         : (Number.isFinite(t._groundDistM) && t._groundDistM > 0)
-          ? `AZ ${azStr} • Terra (${modeTag}): ${formatDistance(t._groundDistM)} (reta: ${distStr})`
+          ? `AZ ${azStr} • ${t._groundModeKey === "vetor" ? "Vetor" : "Terra"} (${modeTag}): ${formatDistance(t._groundDistM)} • ETA ~${etaMin} min`
           : (t._groundFallback
               ? `AZ ${azStr} • ROTA TERRESTRE INDISPONIVEL - VERIFICAR REDE`
               : `AZ ${azStr} • Calculando rota por terra...`);

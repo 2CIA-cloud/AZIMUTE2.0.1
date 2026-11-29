@@ -5674,15 +5674,41 @@
 
     function triggerReconPdfDownload() {
       const a = state.analysis || {};
-      const bairro = (a.neighborhoods && a.neighborhoods.length) ? a.neighborhoods.join(", ") : "Setor Mapeado";
+      const bairro = (a.neighborhoods && a.neighborhoods.length) ? a.neighborhoods.join(", ") : (state.destLabel || "Setor Mapeado");
+      const areaKm2 = (typeof getSectorAreaKm2 === "function" ? getSectorAreaKm2().toFixed(2) : "0.00");
+      const pinsList = (state.revealedFeatures || []).slice(0, 60);
+      const qmList = Array.isArray(state.questionMarks) ? state.questionMarks : [];
       const lines = [
-        "AZIMUTE PMMG - ANALISE TERRITORIAL",
-        "BAIRRO / SETOR: " + bairro,
-        "PERFIL: " + (a.profile || "BAIRRO RESIDENCIAL"),
-        "COMPLEXIDADE VIARIA: " + (a.complexity || "Media"),
-        "DATA/HORA: " + new Date().toLocaleString("pt-BR"),
-        "------------------------------------------------------------",
-        `Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Comercios: ${a.shopsCount || 0}`,
+        "RELATORIO TERRITORIAL AZ-RCT-001",
+        "1. IDENTIFICACAO DA MISSAO",
+        "Codigo: AZ-RCT-001 | Setor: " + bairro + " | Area: " + areaKm2 + " km2 | Data: " + new Date().toLocaleString("pt-BR"),
+        "2. RESUMO EXECUTIVO",
+        "Perfil: " + (a.profile || "AREA URBANA") + " | Complexidade Viaria: " + (a.complexity || "Media"),
+        "3. COBERTURA E QUALIDADE",
+        "Nivel: " + String(state.depthLevel || "detalhada").toUpperCase() + " | Fontes: OSM/Overpass + Leitura Local",
+        "4. SISTEMA VIARIO",
+        `Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Sem Saida: ${(a.semSaida || []).length}`,
+        "5. HIDROGRAFIA / RELEVO",
+        "Verificar cursos dagua, encostas e taludes no entorno do setor demarcado.",
+        "6. CARACTERIZACAO URBANA",
+        `Comercios/Servicos identificados: ${a.shopsCount || 0} | Pontos de Cerco: ${(a.pontosBloqueio || []).length}`,
+        "7. INFRAESTRUTURA PUBLICA",
+        "Bases policiais e unidades de saude proximas consultadas no cadastro local.",
+        "8. INFRAESTRUTURA AERONAUTICA / AREAS CANDIDATAS",
+        "AVISO LEGAL: Areas identificadas tem carater exclusivamente informativo e NAO possuem homologacao aeronautica.",
+        "9. ALFINETES GEORREFERENCIADOS (A-001+)",
+        ...pinsList.map(function (pf, idx) {
+          const code = "A-" + String(idx + 1).padStart(3, "0");
+          const lat = pf.mid ? pf.mid.lat.toFixed(5) : "--";
+          const lng = pf.mid ? pf.mid.lng.toFixed(5) : "--";
+          return `${code}: ${pf.name || pf.kind || "Ponto"} (${lat}, ${lng})`;
+        }),
+        ...qmList.map(function (qm, idx) {
+          const code = "A-" + String(pinsList.length + idx + 1).padStart(3, "0");
+          return `${code} [?]: ${qm.label || "Inspecao"} (${Number(qm.lat).toFixed(5)}, ${Number(qm.lng).toFixed(5)}) - ${qm.status || "Pendente"}`;
+        }),
+        "10. CLASSIFICACAO DE CONFIABILIDADE, FONTES E LIMITACOES",
+        "Confiabilidade: Media/Alta para malha viaria mapeada; sujeita a alteracoes recentes em campo.",
         "------------------------------------------------------------"
       ];
       if (state.matchedTargets.length) {
@@ -5716,7 +5742,78 @@
       showToast("PDF da Análise Territorial salvo!");
     }
 
+    function buildReconFeatureCollection() {
+      const feats = [];
+      const pinsList = (state.revealedFeatures || []).slice(0, 120);
+      pinsList.forEach(function (pf, idx) {
+        const code = "A-" + String(idx + 1).padStart(3, "0");
+        if (pf.mid && Number.isFinite(pf.mid.lng) && Number.isFinite(pf.mid.lat)) {
+          feats.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [pf.mid.lng, pf.mid.lat] },
+            properties: { code: code, name: pf.name || "Ponto", kind: pf.kind || "rua", report: "AZ-RCT-001" }
+          });
+        }
+        if (Array.isArray(pf.coords) && pf.coords.length >= 2) {
+          feats.push({
+            type: "Feature",
+            geometry: { type: "LineString", coordinates: pf.coords },
+            properties: { code: code, name: pf.name || "Via", kind: pf.kind || "rua" }
+          });
+        }
+      });
+      (state.questionMarks || []).forEach(function (qm, idx) {
+        const code = "A-" + String(pinsList.length + idx + 1).padStart(3, "0");
+        feats.push({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [Number(qm.lng), Number(qm.lat)] },
+          properties: { code: code, name: qm.label || "Inspecao", kind: "inspecao", status: qm.status || "Pendente" }
+        });
+      });
+      return { type: "FeatureCollection", metadata: { report: "AZ-RCT-001", sector: state.destLabel || "Setor", generatedAt: new Date().toISOString() }, features: feats };
+    }
+
+    function downloadTextFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const aEl = document.createElement("a");
+      aEl.href = url;
+      aEl.download = filename;
+      document.body.appendChild(aEl);
+      aEl.click();
+      setTimeout(function () { try { document.body.removeChild(aEl); URL.revokeObjectURL(url); } catch (_) {} }, 600);
+    }
+
+    function triggerReconGeoJsonDownload() {
+      const fc = buildReconFeatureCollection();
+      const safe = String(state.destLabel || "Setor").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Setor";
+      downloadTextFile("AZ-RCT-001_" + safe + ".geojson", JSON.stringify(fc, null, 2), "application/geo+json;charset=utf-8");
+      showToast("GeoJSON AZ-RCT-001 exportado.");
+    }
+
+    function triggerReconKmlDownload() {
+      const fc = buildReconFeatureCollection();
+      const esc = function (s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+      const placemarks = fc.features.map(function (f) {
+        const name = esc((f.properties.code ? f.properties.code + " - " : "") + (f.properties.name || "Item"));
+        if (f.geometry.type === "Point") {
+          return `<Placemark><name>${name}</name><Point><coordinates>${f.geometry.coordinates[0]},${f.geometry.coordinates[1]},0</coordinates></Point></Placemark>`;
+        }
+        if (f.geometry.type === "LineString") {
+          const cs = f.geometry.coordinates.map(function (c) { return c[0] + "," + c[1] + ",0"; }).join(" ");
+          return `<Placemark><name>${name}</name><LineString><coordinates>${cs}</coordinates></LineString></Placemark>`;
+        }
+        return "";
+      }).join("\n");
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>AZ-RCT-001</name>\n${placemarks}\n</Document></kml>`;
+      const safe = String(state.destLabel || "Setor").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Setor";
+      downloadTextFile("AZ-RCT-001_" + safe + ".kml", kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
+      showToast("KML AZ-RCT-001 exportado.");
+    }
+
     onClick("azSectorPdfBtn", triggerReconPdfDownload);
+    onClick("azSectorGeoJsonBtn", triggerReconGeoJsonDownload);
+    onClick("azSectorKmlBtn", triggerReconKmlDownload);
 
     window.clearReconMapDrawings = function () {
       state.pendingFeatures = [];

@@ -694,10 +694,12 @@
           </button>
         </div>
       </div>
+      <div id="azRouteBriefingCard" style="display:none;margin-top:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;font-size:10.5px;color:#E0E0E0;line-height:1.4;"></div>
     </div>
 
     <div class="az-geo-actions">
       <button type="button" id="azGeoIncursionBtn" class="az-geo-btn incursion">Incursão</button>
+      <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
       <button type="button" id="azGeoMunToggleBtn" class="az-geo-btn subtle">Municípios</button>
       <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Calibrar Bússola / ORBE" title="Calibrar Bússola / ORBE" style="padding:0 10px;">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -707,7 +709,31 @@
       </button>
     </div>
 
+    <div id="azGroundSearchPanel" style="display:none;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:11px;color:#E0E0E0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+        <strong style="color:#C5A869;font-size:11px;">CÃO DE BUSCA • VARREDURA DE SETOR</strong>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button type="button" id="azGsMinusBtn" class="az-geo-btn subtle" style="padding:2px 8px;">−</button>
+          <span id="azGsRadiusLbl" style="font-family:monospace;font-weight:800;color:#FFFFFF;">400m (0.5 km²)</span>
+          <button type="button" id="azGsPlusBtn" class="az-geo-btn subtle" style="padding:2px 8px;">+</button>
+          <button type="button" id="azGsClearBtn" class="az-geo-btn subtle" style="border-color:#EF4444;color:#FCA5A5;padding:2px 8px;">Limpar</button>
+        </div>
+      </div>
+      <div id="azGsResultsSummary" style="font-size:10.5px;color:#E0E0E0;margin-bottom:6px;">Toque em Cão de Busca e clique no mapa para varrer o setor terrestre.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="azGsPickMapBtn" class="az-geo-btn" style="border-color:#C5A869;color:#C5A869;">Marcar Setor no Mapa</button>
+        <button type="button" id="azGsDropPinBtn" class="az-geo-btn subtle">Marcar Alfinete no Centro</button>
+      </div>
+    </div>
+
     <div id="azGeoLayersBox" class="az-geo-collapsible">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #262626;">
+        <input type="file" id="azGisImportInput" accept=".kml,.geojson,.json" style="display:none;" />
+        <button type="button" id="azGisImportBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Importar KML/GeoJSON</button>
+        <button type="button" id="azGisExportGeoJsonBtn" class="az-geo-btn subtle">Exportar GeoJSON</button>
+        <button type="button" id="azGisExportKmlBtn" class="az-geo-btn subtle">Exportar KML</button>
+        <button type="button" id="azGisClearBtn" class="az-geo-btn subtle" style="border-color:#EF4444;color:#FCA5A5;">Limpar GIS</button>
+      </div>
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;">
         <div class="az-geo-group" id="azGeoLayerChips">
           <button type="button" class="az-geo-layer-chip is-on" data-layer="unidades">
@@ -9579,6 +9605,8 @@
     <div style="display:flex;gap:4px;">
       <button type="button" class="az-drone-pill-btn is-danger" id="azSectorClearMapBtn" title="Apagar desenhos do Drone e Cão da tela">LIMPAR TELA</button>
       <button type="button" class="az-drone-pill-btn is-sky" id="azSectorPdfBtn" title="Baixar Análise Territorial em PDF">BAIXAR PDF</button>
+      <button type="button" class="az-drone-pill-btn" id="azSectorGeoJsonBtn" style="border-color:#C5A869;color:#C5A869;" title="Exportar AZ-RCT-001 em GeoJSON">GEOJSON</button>
+      <button type="button" class="az-drone-pill-btn" id="azSectorKmlBtn" style="border-color:#C5A869;color:#C5A869;" title="Exportar AZ-RCT-001 em KML">KML</button>
       <button type="button" class="az-drone-pill-btn" id="azSectorMinBtn" title="Recolher/Expandir painel">_</button>
       <button type="button" class="az-drone-pill-btn is-danger" id="azSectorCloseBtn" title="Fechar análise">FECHAR</button>
     </div>
