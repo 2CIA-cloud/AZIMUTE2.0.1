@@ -520,6 +520,8 @@
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
+    transform: none !important;
+    animation: none !important;
   }
   body.az-map-expanded #azGeoStage {
     position: fixed !important;
@@ -628,7 +630,7 @@
   body:not(.az-map-expanded) #azTopHudShell #azWhatsappGroupOpenBtn,
   body:not(.az-map-expanded) #azTopHudShell #azHudStealthBtn,
   body:not(.az-map-expanded) #azTopHudShell #azAtakHamburgerBtn,
-  body:not(.az-map-expanded) #azGeoLeftOverlayCol {
+  body:not(.az-map-expanded) #azGeoLeftOverlayCol > *:not(.az-geo-zoom-stack) {
     display: none !important;
   }
   body.az-map-expanded #azTopHudShell #azSlimLayersBtn {

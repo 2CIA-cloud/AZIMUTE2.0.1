@@ -510,16 +510,7 @@ carregarUnidades1RPM();
     if (sat) sat.click();
   });
 
-  // Centralizar: Press & Hold abre o ORBE em meia tela sobre o mapa
-  bindAzPressAndHold(document.getElementById("azGeoCenterFab"), function () {
-    const inc = document.getElementById("azIncursionOverlay");
-    if (inc) inc.classList.add("is-halfscreen");
-    const tBtn = document.getElementById("azIncToggleFullBtn");
-    if (tBtn) tBtn.textContent = "Tela Cheia";
-    if (typeof window.azimuteToggleIncursionMode === "function") {
-      window.azimuteToggleIncursionMode(true);
-    }
-  });
+  // Press & Hold no Centralizar mantido inativo enquanto Incursão estiver desabilitada
   onClick("azIncToggleFullBtn", function () {
     const inc = document.getElementById("azIncursionOverlay");
     if (!inc) return;
