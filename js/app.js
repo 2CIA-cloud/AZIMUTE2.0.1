@@ -164,40 +164,140 @@
 
         const AZIMUTE_APH_OFFLINE_PROTOCOLS = {
             hemorragia: {
-                badge: 'GUIA DE APH OFFLINE',
-                title: '1. Hemorragia / Torniquete',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                badge: 'APH TÁTICO • PROTOCOLO M.A.R.C.H.',
+                title: '1. M.A.R.C.H. & Hemorragia Exsanguinante',
+                source: 'Referência: TCCC / MARC1 / Diretrizes APH Tático Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-red-950/50 border border-red-500/40 rounded-xl p-3">
+                        <strong class="text-red-300 block mb-1 uppercase">Sequência M.A.R.C.H. (Prioridade de Vida)</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li><strong>M</strong> — Hemorragia Maciça (controle imediato em &lt; 60s).</li>
+                            <li><strong>A</strong> — Vias Aéreas (desobstrução e patência).</li>
+                            <li><strong>R</strong> — Respiração / Trauma Torácico (selo valvulado).</li>
+                            <li><strong>C</strong> — Circulação / Choque (acesso, reposição e controle de sangramento).</li>
+                            <li><strong>H</strong> — Hipotermia / Trauma Craniano (aquecimento ativo/passivo).</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">Torniquete (Extremidades)</strong>
+                        <p><strong>Indicação:</strong> Sangramento arterial pulsátil, jato contínuo, poça em expansão ou amputação.</p>
+                        <p><strong>Aplicação:</strong> 5 a 7 cm acima da lesão (ou <em>alto e apertado</em> sobre a roupa se sob fogo), evitando articulações. Aperte a fita até cessar o sangramento distal e o pulso distal; trave a haste e registre o horário.</p>
+                        <p><strong>Regra crítica:</strong> Nunca afrouxe o torniquete em campo. Se persistir sangramento, aplique um 2º torniquete imediatamente acima do 1º.</p>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">Áreas Juncionais (Pescoço, Axila, Virilha)</strong>
+                        <p>Realize <strong>empacotamento (wound packing)</strong> profundo com gaze hemostática (ou gaze estéril) direto no foco vascular e mantenha <strong>pressão direta contínua por 3 a 5 minutos</strong>, seguida de bandagem compressiva.</p>
+                    </div>
+                </div>`
             },
             vias_aereas: {
-                badge: 'GUIA DE APH OFFLINE',
-                title: '2. Vias Aéreas',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                badge: 'APH TÁTICO • A & R (M.A.R.C.H.)',
+                title: '2. Vias Aéreas & Trauma Torácico',
+                source: 'Referência: TCCC / PHTLS / Diretrizes APH Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-sky-950/40 border border-sky-500/40 rounded-xl p-3 space-y-1.5">
+                        <strong class="text-sky-300 block uppercase">A — Desobstrução e Manutenção de Vias Aéreas</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li>Inspecione cavidade oral (sangue, vômito, dentes, corpos estranhos) e remova com pinça ou aspiração.</li>
+                            <li><strong>Sem suspeita cervical:</strong> inclinação da cabeça e elevação do mento (<em>Chin Lift</em>).</li>
+                            <li><strong>Com suspeita cervical:</strong> anteriorização da mandíbula (<em>Jaw Thrust</em>).</li>
+                            <li><strong>Cânula Nasofaríngea (CNF):</strong> medir da ponta do nariz ao lóbulo da orelha; lubrificar e inserir perpendicularmente. <em>Contraindicada</em> se suspeita de fratura de base de crânio (rinorreia/otorreia liquórica).</li>
+                            <li><strong>Vítima inconsciente respirando:</strong> posição lateral de segurança (recuperação) se coluna estável.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">R — Trauma Torácico (Pneumotórax Aberto / Hipertensivo)</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li><strong>Ferimento torácico soprante:</strong> aplique <strong>Selo de Tórax Valvulado</strong> (ou curativo oclusivo de 3 pontas como contingência) na expiração, cobrindo entrada e saída.</li>
+                            <li><strong>Sinais de Pneumotórax Hipertensivo:</strong> dispneia severa, turgência jugular, ausência de murmúrio vesicular unilateral, desvio de traqueia (tardio) e choque. Requer descompressão torácica por equipe habilitada e evacuação imediata (<em>Load and Go</em>).</li>
+                        </ul>
+                    </div>
+                </div>`
             },
             queimaduras: {
-                badge: 'GUIA DE APH OFFLINE',
-                title: '3. Queimaduras',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                badge: 'APH TÁTICO • LESÃO TÉRMICA & HIPOTERMIA',
+                title: '3. Queimaduras & Controle de Hipotermia',
+                source: 'Referência: PHTLS / ABLS / Diretrizes APH Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-orange-950/40 border border-orange-500/40 rounded-xl p-3 space-y-1.5">
+                        <strong class="text-orange-300 block uppercase">Conduta Imediata</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li>Interrompa o processo de queima (afaste fonte térmica/elétrica com segurança; em química, escove pó seco antes de irrigar).</li>
+                            <li>Remova anéis, relógios, cintos e roupas <strong>não aderidas</strong> à pele.</li>
+                            <li><strong>Resfriamento:</strong> água corrente limpa em temperatura ambiente por até 10 min apenas em queimaduras pequenas (&lt; 10% SCQ). <strong>Nunca</strong> use gelo, pasta de dente, manteiga ou pomadas.</li>
+                            <li><strong>Cobertura:</strong> envolva com plástico estéril (PVC) ou gaze seca limpa e não aderente; mantenha bolhas íntegras.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">Via Aérea Inalatória & Prevenção de Hipotermia (H)</strong>
+                        <p><strong>Alerta de via aérea:</strong> fuligem nasal/oral, vibrissas queimadas, rouquidão ou estridor exigem evacuação prioritária.</p>
+                        <p><strong>Prevenção de hipotermia:</strong> grandes queimados perdem calor rapidamente. Após cobrir as lesões, proteja o paciente com <strong>manta térmica aluminizada</strong> e mantenha-o seco e abrigado do vento.</p>
+                    </div>
+                </div>`
             },
             rcp: {
-                badge: 'GUIA DE APH OFFLINE',
-                title: '4. RCP',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                badge: 'APH • CIRCULAÇÃO, CHOQUE & PCR',
+                title: '4. RCP & Manejo do Choque / Hipotermia',
+                source: 'Referência: AHA BLS / PHTLS / Diretrizes APH Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-rose-950/40 border border-rose-500/40 rounded-xl p-3 space-y-1.5">
+                        <strong class="text-rose-300 block uppercase">Suporte Básico de Vida (PCR Não Traumática)</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li>Garanta segurança da cena; cheque responsividade e respiração/pulso carotídeo em até <strong>10 segundos</strong>.</li>
+                            <li>Acione apoio/DEA imediatamente e inicie compressões torácicas no centro do tórax (metade inferior do esterno).</li>
+                            <li><strong>Frequência:</strong> 100 a 120 compressões/min • <strong>Profundidade:</strong> 5 a 6 cm (adulto), permitindo retorno total do tórax.</li>
+                            <li><strong>Relação:</strong> 30 compressões : 2 ventilações (com barreira/BVM) ou compressões contínuas até chegada do DEA.</li>
+                            <li>Ligue o DEA assim que disponível e siga os comandos de voz sem interromper compressões além de 10s.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">C & H — Choque Hipovolêmico e Tríade Letal</strong>
+                        <p><strong>Sinais de choque:</strong> taquicardia, pulso radial fraco/ausente, pele fria/pegajosa, rebaixamento do nível de consciência.</p>
+                        <p><strong>Conduta:</strong> controle toda hemorragia externa, mantenha decúbito dorsal, isole do solo frio, seque roupas molhadas e aplique <strong>manta térmica</strong> para evitar a tríade letal (hipotermia + acidose + coagulopatia).</p>
+                    </div>
+                </div>`
             },
             ovace: {
-                badge: 'GUIA DE APH OFFLINE',
+                badge: 'APH • OBSTRUÇÃO DE VIAS AÉREAS',
                 title: '5. Desengasgamento (OVACE)',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                source: 'Referência: AHA / Protocolos de Emergência Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 space-y-1.5">
+                        <strong class="text-amber-300 block uppercase">Adulto e Criança (&gt; 1 ano) — Obstrução Grave</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li><strong>Tosse eficaz:</strong> apenas incentive a continuar tossindo; não bata nas costas.</li>
+                            <li><strong>Obstrução grave (sem som/tosse, cianose, mãos no pescoço):</strong> alterne <strong>5 golpes interescapulares</strong> firmes com <strong>5 compressões abdominais (Heimlich)</strong> em "J" para dentro e para cima, acima da cicatriz umbilical.</li>
+                            <li><strong>Gestantes / Obesos:</strong> substitua por compressões torácicas no centro do esterno.</li>
+                            <li><strong>Se ficar inconsciente:</strong> apoie no solo, acione apoio e inicie <strong>RCP</strong> (inspecione a boca antes de ventilar).</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">Lactente (&lt; 1 ano)</strong>
+                        <p>Apoie em decúbito ventral sobre o antebraço (cabeça mais baixa que o tronco, sustentando a mandíbula): <strong>5 tapas interescapulares</strong> + gire em bloco e aplique <strong>5 compressões torácicas</strong> com dois dedos na linha intermamilar. Nunca faça compressão abdominal em lactentes.</p>
+                    </div>
+                </div>`
             },
             parto: {
-                badge: 'GUIA DE APH OFFLINE',
+                badge: 'APH • EMERGÊNCIA OBSTÉTRICA',
                 title: '6. Gestantes / Parto de Emergência',
-                source: 'Aguardando dados dos arquivos oficiais',
-                html: `<div class="bg-pmmg-card p-5 rounded-xl border border-pmmg-border text-xs text-gray-400 text-center font-mono">Estrutura limpa pronta para receber os dados dos arquivos oficiais.</div>`
+                source: 'Referência: PHTLS / Protocolos Obstétricos Offline',
+                html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
+                    <div class="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3 space-y-1.5">
+                        <strong class="text-emerald-300 block uppercase">Gestante Traumatizada ou em Trabalho de Parto</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li><strong>Posição:</strong> se &ge; 20 semanas, incline o tronco/prancha <strong>15° a 30° para a esquerda</strong> (ou desloque manualmente o útero para a esquerda) para evitar compressão da veia cava inferior.</li>
+                            <li><strong>Sinais de parto iminente:</strong> contrações &lt; 2 min, ruptura de bolsa, sensação de evacuação ou coroamento (cabeça visível). Não tente retardar o parto.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
+                        <strong class="text-pmmg-khaki block uppercase">Assistência ao Parto & Recém-Nascido</strong>
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li>Amparar a cabeça fetal suavemente sem puxar; verificar se há circular de cordão no pescoço e deslizar com delicadeza.</li>
+                            <li>Após saída dos ombros e corpo, segure firme (bebê é escorregadio), seque vigorosamente, aspire boca/nariz apenas se obstruído e <strong>aqueça imediatamente</strong> junto ao tórax materno com manta térmica/panos secos.</li>
+                            <li>Não puxe o cordão nem a placenta; transporte mãe e RN aquecidos e monitore sangramento pós-parto (massagem uterina suave se atonia).</li>
+                        </ul>
+                    </div>
+                </div>`
             }
         };
 

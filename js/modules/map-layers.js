@@ -192,6 +192,8 @@ if (window.__azimuteGeoInitialized) {
     maxTileCacheSize: 180,
     maxTileCacheZoomLevels: 4,
     pixelRatio: window.devicePixelRatio || 1,
+    dragRotate: true,
+    touchZoomRotate: true,
     touchPitch: true,
     pitchWithRotate: true,
     attributionControl: false
@@ -322,7 +324,9 @@ if (window.__azimuteGeoInitialized) {
     unidades: localStorage.getItem("az_layer_unidades") !== "0",
     hospitais: localStorage.getItem("az_layer_hospitais") !== "0",
     bscs: localStorage.getItem("az_layer_bscs") !== "0",
-    deplans: localStorage.getItem("az_layer_deplans") !== "0"
+    deplans: localStorage.getItem("az_layer_deplans") !== "0",
+    relevo: localStorage.getItem("az_layer_relevo") === "1",
+    housenumber: localStorage.getItem("az_layer_housenumber") === "1"
   };
 
   let currentTravelMode = null;
@@ -1223,13 +1227,130 @@ if (window.__azimuteGeoInitialized) {
     }
   }
 
+  function applyOptionalMapLayers(targetMap) {
+    const m = targetMap || map;
+    if (!m || !m.isStyleLoaded()) return;
+    try {
+      const style = m.getStyle && m.getStyle();
+      const layers = (style && style.layers) || [];
+      const firstSymbol = layers.find((l) => l.type === "symbol");
+      const beforeId = firstSymbol ? firstSymbol.id : undefined;
+
+      if (activeLayers.relevo) {
+        if (!m.getSource("az-dem-src")) {
+          m.addSource("az-dem-src", {
+            type: "raster-dem",
+            tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+            encoding: "terrarium",
+            tileSize: 256,
+            maxzoom: 15
+          });
+        }
+        if (!m.getLayer("az-hillshade-layer")) {
+          m.addLayer({
+            id: "az-hillshade-layer",
+            type: "hillshade",
+            source: "az-dem-src",
+            layout: { visibility: "visible" },
+            paint: {
+              "hillshade-exaggeration": 0.45,
+              "hillshade-shadow-color": "#0D0D0D",
+              "hillshade-highlight-color": "#FFFFFF"
+            }
+          }, beforeId);
+        } else {
+          m.setLayoutProperty("az-hillshade-layer", "visibility", "visible");
+        }
+      } else if (m.getLayer("az-hillshade-layer")) {
+        m.setLayoutProperty("az-hillshade-layer", "visibility", "none");
+      }
+
+      if (activeLayers.housenumber) {
+        const sources = (style && style.sources) || {};
+        const vecSrcId = sources.openmaptiles
+          ? "openmaptiles"
+          : Object.keys(sources).find((k) => sources[k] && sources[k].type === "vector");
+        if (vecSrcId) {
+          if (!m.getLayer("az-housenumber-layer")) {
+            m.addLayer({
+              id: "az-housenumber-layer",
+              type: "symbol",
+              source: vecSrcId,
+              "source-layer": "housenumber",
+              minzoom: 17,
+              layout: {
+                "text-field": ["to-string", ["coalesce", ["get", "housenumber"], ""]],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 17, 10, 19, 13],
+                "text-allow-overlap": false,
+                "visibility": "visible"
+              },
+              paint: {
+                "text-color": mapTheme === "light" ? "#1E293B" : "#E2E8F0",
+                "text-halo-color": mapTheme === "light" ? "#FFFFFF" : "#0D0D0D",
+                "text-halo-width": 1.6
+              }
+            });
+          } else {
+            m.setLayoutProperty("az-housenumber-layer", "visibility", "visible");
+          }
+        }
+      } else if (m.getLayer("az-housenumber-layer")) {
+        m.setLayoutProperty("az-housenumber-layer", "visibility", "none");
+      }
+    } catch (_) {}
+  }
+
   function ensureLocalLayers() {
     if (!map.isStyleLoaded()) return false;
     try {
       if (!map.getSource("az-local-src")) {
         map.addSource("az-local-src", {
           type: "geojson",
-          data: { type: "FeatureCollection", features: [] }
+          data: { type: "FeatureCollection", features: [] },
+          cluster: true,
+          clusterMaxZoom: 13,
+          clusterRadius: 42
+        });
+      }
+      if (!map.getLayer("az-local-clusters")) {
+        map.addLayer({
+          id: "az-local-clusters",
+          type: "circle",
+          source: "az-local-src",
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": "#C5A869",
+            "circle-radius": ["step", ["get", "point_count"], 15, 25, 19, 100, 24],
+            "circle-stroke-color": "#0D0D0D",
+            "circle-stroke-width": 2
+          }
+        });
+        map.addLayer({
+          id: "az-local-cluster-count",
+          type: "symbol",
+          source: "az-local-src",
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": "{point_count_abbreviated}",
+            "text-size": 11.5,
+            "text-allow-overlap": true
+          },
+          paint: {
+            "text-color": "#0D0D0D"
+          }
+        });
+        map.on("mouseenter", "az-local-clusters", () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "az-local-clusters", () => { map.getCanvas().style.cursor = ""; });
+        map.on("click", "az-local-clusters", (e) => {
+          const features = map.queryRenderedFeatures(e.point, { layers: ["az-local-clusters"] });
+          if (!features.length) return;
+          const clusterId = features[0].properties.cluster_id;
+          const src = map.getSource("az-local-src");
+          if (src && typeof src.getClusterExpansionZoom === "function") {
+            src.getClusterExpansionZoom(clusterId, (err, zoom) => {
+              if (!err) map.easeTo({ center: features[0].geometry.coordinates, zoom });
+            });
+          }
         });
       }
       if (!map.getLayer("az-local-circles")) {
@@ -1237,7 +1358,7 @@ if (window.__azimuteGeoInitialized) {
           id: "az-local-circles",
           type: "circle",
           source: "az-local-src",
-          filter: ["!=", ["get", "category"], "hospitais"],
+          filter: ["all", ["!", ["has", "point_count"]], ["!=", ["get", "category"], "hospitais"]],
           paint: {
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5.5, 16, 8.5],
             "circle-color": ["get", "color"],
@@ -1251,7 +1372,7 @@ if (window.__azimuteGeoInitialized) {
             id: "az-local-hosp-circles",
             type: "circle",
             source: "az-local-src",
-            filter: ["==", ["get", "category"], "hospitais"],
+            filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "category"], "hospitais"]],
             paint: {
               "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 8.5, 16, 11.5],
               "circle-color": "#EF4444",
@@ -1267,7 +1388,7 @@ if (window.__azimuteGeoInitialized) {
               id: "az-local-hosp-h",
               type: "symbol",
               source: "az-local-src",
-              filter: ["==", ["get", "category"], "hospitais"],
+              filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "category"], "hospitais"]],
               layout: {
                 "text-field": "H",
                 "text-size": ["interpolate", ["linear"], ["zoom"], 11, 9.5, 16, 13],
@@ -1286,6 +1407,7 @@ if (window.__azimuteGeoInitialized) {
           id: "az-local-labels",
           type: "symbol",
           source: "az-local-src",
+          filter: ["!", ["has", "point_count"]],
           minzoom: 13.5,
           layout: {
             "text-field": ["get", "shortName"],
@@ -1362,10 +1484,12 @@ if (window.__azimuteGeoInitialized) {
     if (curStyle && map._azLastSetupStyle === curStyle) return;
     if (curStyle) map._azLastSetupStyle = curStyle;
     enhanceMapReadability(map, mapTheme);
+    applyOptionalMapLayers(map);
     ensureLocalLayers();
     ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 9);
     if (activeRouteCoords.length) updateRouteSources();
     refreshAllMapMarkersLayer();
+    if (typeof renderSavedPins === "function") renderSavedPins();
   }
 
   map.on("style.load", setupCustomMapLayers);
@@ -1720,7 +1844,11 @@ if (window.__azimuteGeoInitialized) {
         activeLayers[cat] = !activeLayers[cat];
         localStorage.setItem(`az_layer_${cat}`, activeLayers[cat] ? "1" : "0");
         chip.classList.toggle("is-on", activeLayers[cat]);
-        refreshAllMapMarkersLayer();
+        if (cat === "relevo" || cat === "housenumber") {
+          applyOptionalMapLayers(map);
+        } else {
+          refreshAllMapMarkersLayer();
+        }
       });
     });
   }
@@ -1908,7 +2036,7 @@ if (window.__azimuteGeoInitialized) {
     }
   }
 
-  function setHeadingUpState(enabled) {
+  function setHeadingUpState(enabled, resetNorth) {
     headingUpMode = !!enabled;
     if (headingUpBtn) {
       headingUpBtn.textContent = headingUpMode ? "Ativado" : "Desativado";
@@ -1920,7 +2048,7 @@ if (window.__azimuteGeoInitialized) {
     }
     if (headingUpMode) {
       applyMapHeadingUp(stableHeading, true);
-    } else {
+    } else if (resetNorth === true) {
       applyMapHeadingUp(0, true);
     }
     updateDirectionalIcons(true);
@@ -2075,8 +2203,8 @@ if (window.__azimuteGeoInitialized) {
     northBadge.addEventListener("click", (e) => {
       e.stopPropagation();
       isNavigationStarted = false;
-      map.easeTo({ pitch: 0, duration: 250 });
-      setHeadingUpState(false);
+      setHeadingUpState(false, true);
+      map.easeTo({ bearing: 0, pitch: 0, duration: 250 });
       statusEl.textContent = "Mapa alinhado ao Norte";
     });
   }
@@ -2166,25 +2294,36 @@ if (window.__azimuteGeoInitialized) {
     setHeadingLockState(false);
     syncFromMainAzimuteGps(false);
 
-    if (lastPos) {
+    const markerLngLat = gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null;
+    const operatorLngLat = lastPos
+      ? [lastPos[1], lastPos[0]]
+      : (markerLngLat ? [markerLngLat.lng, markerLngLat.lat] : null);
+
+    if (operatorLngLat) {
       map.stop();
       map.resize();
       setFollowState(true);
-      setHeadingUpState(Boolean(isNavigationStarted));
-      if (isNavigationStarted) refreshStabilizedHeading(true);
-      const navPadTop = isNavigationStarted
-        ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
-        : 0;
-      const navBearing = isNavigationStarted ? getActiveRouteBearing(lastPos[0], lastPos[1]) : 0;
-      map.easeTo({
-        center: [lastPos[1], lastPos[0]],
-        zoom: 17.5,
-        bearing: isNavigationStarted ? navBearing : 0,
-        pitch: isNavigationStarted ? 60 : map.getPitch(),
-        padding: { top: navPadTop, bottom: isNavigationStarted ? 20 : 0, left: 0, right: 0 },
-        duration: 500,
-        essential: true
-      });
+      setHeadingUpState(Boolean(isNavigationStarted), false);
+      if (isNavigationStarted) {
+        refreshStabilizedHeading(true);
+        const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
+        const navBearing = getActiveRouteBearing(operatorLngLat[1], operatorLngLat[0]);
+        map.easeTo({
+          center: operatorLngLat,
+          zoom: 17.5,
+          bearing: navBearing,
+          pitch: 60,
+          padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
+          duration: 500,
+          essential: true
+        });
+      } else {
+        map.easeTo({
+          center: operatorLngLat,
+          duration: 500,
+          essential: true
+        });
+      }
       statusEl.textContent = "Centralizado na sua posicao";
     } else if ("geolocation" in navigator) {
       statusEl.textContent = "Buscando sinal GPS...";
@@ -2709,25 +2848,134 @@ if (window.__azimuteGeoInitialized) {
     localStorage.setItem("az_geo_pins_v1", JSON.stringify(savedPins));
   }
 
+  function ensureSavedPinsLayers() {
+    if (!map || !map.isStyleLoaded()) return false;
+    try {
+      if (!map.getSource("az-saved-pins-src")) {
+        map.addSource("az-saved-pins-src", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+          cluster: true,
+          clusterMaxZoom: 14,
+          clusterRadius: 45
+        });
+      }
+      if (!map.getLayer("az-saved-pins-clusters")) {
+        map.addLayer({
+          id: "az-saved-pins-clusters",
+          type: "circle",
+          source: "az-saved-pins-src",
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": "#C5A869",
+            "circle-radius": ["step", ["get", "point_count"], 14, 15, 18, 50, 22],
+            "circle-stroke-color": "#010101",
+            "circle-stroke-width": 2.2
+          }
+        });
+        map.addLayer({
+          id: "az-saved-pins-cluster-count",
+          type: "symbol",
+          source: "az-saved-pins-src",
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": "{point_count_abbreviated}",
+            "text-size": 11.5,
+            "text-allow-overlap": true
+          },
+          paint: {
+            "text-color": "#010101"
+          }
+        });
+        map.addLayer({
+          id: "az-saved-pins-unclustered",
+          type: "circle",
+          source: "az-saved-pins-src",
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 9],
+            "circle-color": ["coalesce", ["get", "color"], "#C5A869"],
+            "circle-stroke-color": "#010101",
+            "circle-stroke-width": 2.2
+          }
+        });
+        map.addLayer({
+          id: "az-saved-pins-labels",
+          type: "symbol",
+          source: "az-saved-pins-src",
+          filter: ["!", ["has", "point_count"]],
+          minzoom: 13,
+          layout: {
+            "text-field": ["get", "title"],
+            "text-size": 11,
+            "text-offset": [0, 1.35],
+            "text-anchor": "top",
+            "text-max-width": 12
+          },
+          paint: {
+            "text-color": "#F2F0EA",
+            "text-halo-color": "#010101",
+            "text-halo-width": 2
+          }
+        });
+
+        map.on("mouseenter", "az-saved-pins-clusters", () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "az-saved-pins-clusters", () => { map.getCanvas().style.cursor = ""; });
+        map.on("click", "az-saved-pins-clusters", (e) => {
+          const feats = map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-clusters"] });
+          if (!feats.length) return;
+          const clusterId = feats[0].properties.cluster_id;
+          const src = map.getSource("az-saved-pins-src");
+          if (src && typeof src.getClusterExpansionZoom === "function") {
+            src.getClusterExpansionZoom(clusterId, (err, zoom) => {
+              if (!err) map.easeTo({ center: feats[0].geometry.coordinates, zoom });
+            });
+          }
+        });
+
+        map.on("mouseenter", "az-saved-pins-unclustered", () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "az-saved-pins-unclustered", () => { map.getCanvas().style.cursor = ""; });
+        map.on("click", "az-saved-pins-unclustered", (e) => {
+          if (!e.features || !e.features.length) return;
+          const f = e.features[0];
+          const [lng, lat] = f.geometry.coordinates;
+          const pr = f.properties || {};
+          new maplibregl.Popup({ offset: 14 })
+            .setLngLat([lng, lat])
+            .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null))
+            .addTo(map);
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function renderSavedPins() {
     pinMarkers.forEach((m) => m.remove());
     pinMarkers = [];
 
-    savedPins.forEach((pin) => {
-      const el = document.createElement("div");
-      el.innerHTML = buildPinSvg(pin.color || "#C5A869");
-      el.style.cursor = "pointer";
-
-      const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
-        buildPopupHtml(pin.title, pin.note || "", pin.lat, pin.lng, pin.id, null)
-      );
-
-      const m = new maplibregl.Marker({ element: el, anchor: "bottom" })
-        .setLngLat([pin.lng, pin.lat])
-        .setPopup(popup)
-        .addTo(map);
-      pinMarkers.push(m);
-    });
+    if (!ensureSavedPinsLayers()) {
+      map.once("idle", renderSavedPins);
+    } else {
+      const features = savedPins
+        .filter((pin) => typeof pin.lat === "number" && typeof pin.lng === "number")
+        .map((pin) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [pin.lng, pin.lat] },
+          properties: {
+            id: pin.id || "",
+            title: pin.title || "Alfinete",
+            note: pin.note || "",
+            color: pin.color || "#C5A869",
+            lat: pin.lat,
+            lng: pin.lng
+          }
+        }));
+      const src = map.getSource("az-saved-pins-src");
+      if (src) src.setData({ type: "FeatureCollection", features });
+    }
 
     renderIncursionPinsList();
     drawOrbeVectorAndRing();
@@ -4620,6 +4868,9 @@ if (window.__azimuteGeoInitialized) {
     refreshStabilizedHeading(false);
     updateTurnByTurnProgress();
     checkOffRouteAndRecalculate();
+    if (typeof window.azimuteOnOperatorMoved === "function") {
+      window.azimuteOnOperatorMoved(latitude, longitude, lastSpeed);
+    }
     if (incOverlay && incOverlay.classList.contains("is-open")) {
       renderIncursionPinsList();
     }
@@ -8206,12 +8457,13 @@ if (document.readyState === "loading") {
     showToast("Pegadas ocultadas do mapa.");
   }
 
-  function renderBloodhoundLinesOnMaps(features) {
+  function renderBloodhoundLinesOnMaps(features, labelFeatures) {
     const gj = { type: "FeatureCollection", features: features || [] };
+    const lblGj = { type: "FeatureCollection", features: labelFeatures || [] };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) {
         if (m && typeof m.once === "function" && features && features.length > 0) {
-          m.once("idle", function () { renderBloodhoundLinesOnMaps(features); });
+          m.once("idle", function () { renderBloodhoundLinesOnMaps(features, labelFeatures); });
         }
         return;
       }
@@ -8227,7 +8479,7 @@ if (document.readyState === "loading") {
           paint: {
             "line-color": "#010101",
             "line-width": 9.5,
-            "line-opacity": 0.95
+            "line-opacity": 0.96
           }
         });
         m.addLayer({
@@ -8236,9 +8488,31 @@ if (document.readyState === "loading") {
           source: "az-bloodhound-src",
           layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": ["coalesce", ["get", "color"], "#C5A869"],
-            "line-width": 5.5,
+            "line-color": "#C5A869",
+            "line-width": 5,
             "line-opacity": 1
+          }
+        });
+      }
+      if (m.getSource("az-bloodhound-labels-src")) {
+        m.getSource("az-bloodhound-labels-src").setData(lblGj);
+      } else if (labelFeatures && labelFeatures.length > 0) {
+        m.addSource("az-bloodhound-labels-src", { type: "geojson", data: lblGj });
+        m.addLayer({
+          id: "az-bloodhound-labels",
+          type: "symbol",
+          source: "az-bloodhound-labels-src",
+          layout: {
+            "text-field": ["get", "labelText"],
+            "text-size": 11.5,
+            "text-anchor": "center",
+            "text-allow-overlap": true,
+            "text-ignore-placement": true
+          },
+          paint: {
+            "text-color": "#C5A869",
+            "text-halo-color": "#010101",
+            "text-halo-width": 2.6
           }
         });
       }
@@ -8268,18 +8542,15 @@ if (document.readyState === "loading") {
         : (activeMode === "moto" ? 11.5 : (Number(tac.mySpeedMps) > 2 ? Number(tac.mySpeedMps) : 9.4));
       const etaDistM = (Number.isFinite(t._groundDistM) && t._groundDistM > 0) ? t._groundDistM : db.dist;
       const etaMin = Math.max(1, Math.round((etaDistM / spdMps) / 60));
-      const statsText = t._groundNeedMode
-        ? `AZ ${azStr} • SELECIONE A PE OU CARRO`
-        : (Number.isFinite(t._groundDistM) && t._groundDistM > 0)
-          ? `AZ ${azStr} • ${t._groundModeKey === "vetor" ? "Vetor" : "Terra"} (${modeTag}): ${formatDistance(t._groundDistM)} • ETA ~${etaMin} min`
-          : (t._groundFallback
-              ? `AZ ${azStr} • ROTA TERRESTRE INDISPONIVEL - VERIFICAR REDE`
-              : `AZ ${azStr} • Calculando rota por terra...`);
-      const col = t.color || "#F97316";
+      const hasGround = !tac.k9VectorMode && Number.isFinite(t._groundDistM) && t._groundDistM > 0 && !t._groundFallback;
+      const statsText = hasGround
+        ? `${formatDistance(t._groundDistM)} (${modeTag || "TERRA"}) • AZ ${azStr} • ETA ~${etaMin} min`
+        : `${distStr} • AZ ${azStr} • ETA ~${etaMin} min`;
+      const col = t.color || "#C5A869";
       const safeName = String(t.label || "ALVO").replace(/</g, "&lt;");
       return `<div class="az-k9-item">
         <div class="az-k9-item-main">
-          <span class="az-k9-swatch" style="background:${col};"></span>
+          <span class="az-k9-swatch" style="background:${col};border:1px solid #010101;"></span>
           <div class="az-k9-meta">
             <span class="az-k9-name">${safeName}</span>
             <span class="az-k9-stats">${statsText}</span>
@@ -8287,6 +8558,7 @@ if (document.readyState === "loading") {
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           ${t.type === "mate" ? `<button type="button" class="az-k9-mini-btn" data-k9-peg="${t.id}" style="${tac.visiblePegadasUids && tac.visiblePegadasUids[t.id] ? "border-color:#38BDF8;color:#38BDF8;" : ""}" title="Ver Pegadas (2 km)">2KM</button>` : ""}
+          <button type="button" class="az-k9-mini-btn" data-k9-route="${t.id}" title="Converter em Rota Terrestre (A PE / CARRO)">ROTA</button>
           <button type="button" class="az-k9-mini-btn" data-k9-focus="${t.id}" title="Ver no mapa">VER</button>
           <button type="button" class="az-k9-mini-btn is-danger" data-k9-del="${t.id}" title="Remover rastreamento">✕</button>
         </div>
@@ -8318,6 +8590,20 @@ if (document.readyState === "loading") {
         const m = tac.teammates[tid];
         const t = (tac.bloodhoundList || []).find(function (x) { return x.id === tid; });
         togglePegadasForUid(tid, (m && m.qra) || (t && t.label), m && m.colorId);
+      });
+    });
+
+    listEl.querySelectorAll("[data-k9-route]").forEach(function (b) {
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const tid = b.getAttribute("data-k9-route");
+        const t = (tac.bloodhoundList || []).find(function (x) { return x.id === tid; });
+        if (!t) return;
+        const pop = document.getElementById("azK9Popover");
+        if (pop) pop.classList.remove("is-open");
+        const btn = document.getElementById("azK9HudBtn");
+        if (btn) btn.classList.remove("is-open");
+        generateRouteToTarget(t.lat, t.lng, t.label);
       });
     });
 
@@ -8440,7 +8726,7 @@ if (document.readyState === "loading") {
     if (tac.bloodhoundList.length === 0) {
       tac.bloodhoundTarget = null;
       clearBloodhoundMarker();
-      renderBloodhoundLinesOnMaps([]);
+      renderBloodhoundLinesOnMaps([], []);
       if (k9Btn) { k9Btn.classList.remove("has-targets"); k9Btn.classList.remove("is-open"); }
       if (k9Badge) { k9Badge.style.display = "none"; k9Badge.textContent = "0"; }
       const popEmpty = document.getElementById("azK9Popover");
@@ -8455,6 +8741,8 @@ if (document.readyState === "loading") {
     const oLat = tac.myPos ? tac.myPos.lat : (map ? map.getCenter().lat : first.lat);
     const oLng = tac.myPos ? tac.myPos.lng : (map ? map.getCenter().lng : first.lng);
     const features = [];
+    const labelFeatures = [];
+    const activeMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : "pe") || "pe";
 
     tac.bloodhoundList.forEach(function (t) {
       if (t.type === "mate" && tac.teammates[t.id]) {
@@ -8472,31 +8760,56 @@ if (document.readyState === "loading") {
           if (pinRef.label) t.label = pinRef.label;
         }
       }
-      if (!t.color) t.color = "#F97316";
+      if (!t.color) t.color = "#C5A869";
 
-      if (!arguments[0]) {
+      if (!arguments[0] && !tac.k9VectorMode) {
         resolveBloodhoundGroundRoute(t, oLat, oLng);
       }
 
-      if (Array.isArray(t._groundCoords) && t._groundCoords.length >= 2 && !t._groundFallback && !t._groundNeedMode) {
-        features.push({
-          type: "Feature",
-          geometry: {
-            type: "LineString",
-            coordinates: t._groundCoords
-          },
-          properties: {
-            id: t.id,
-            color: resolveSmartDisplayColor(t.color, "line"),
-            isGroundRoute: true
-          }
-        });
-      }
+      const db = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
+      const azStr = String(Math.round(db.bearing)).padStart(3, "0") + "°";
+      const useGround = !tac.k9VectorMode && Array.isArray(t._groundCoords) && t._groundCoords.length >= 2 && !t._groundFallback && !t._groundNeedMode;
+      const lineCoords = useGround ? t._groundCoords : [[oLng, oLat], [t.lng, t.lat]];
+      const activeDistM = (useGround && Number.isFinite(t._groundDistM) && t._groundDistM > 0) ? t._groundDistM : db.dist;
+      const spdMps = (t._groundModeKey === "foot" || (!useGround && activeMode === "pe"))
+        ? 1.39
+        : (activeMode === "moto" ? 11.5 : (Number(tac.mySpeedMps) > 2 ? Number(tac.mySpeedMps) : 9.4));
+      const etaMin = Math.max(1, Math.round((activeDistM / spdMps) / 60));
+
+      features.push({
+        type: "Feature",
+        geometry: {
+          type: "LineString",
+          coordinates: lineCoords
+        },
+        properties: {
+          id: t.id,
+          color: "#C5A869",
+          isGroundRoute: useGround
+        }
+      });
+
+      const midIdx = Math.floor(lineCoords.length / 2);
+      const midPt = useGround && lineCoords.length > 2
+        ? lineCoords[midIdx]
+        : [(oLng + t.lng) / 2, (oLat + t.lat) / 2];
+
+      labelFeatures.push({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: midPt
+        },
+        properties: {
+          id: t.id,
+          labelText: `${formatDistance(activeDistM)} • AZ ${azStr} • ~${etaMin}m`
+        }
+      });
     });
 
     tac.bloodhoundTarget = tac.bloodhoundList[tac.bloodhoundList.length - 1];
     if (needsMarkerRefresh || !tac.bloodhoundMarker) renderBloodhoundTargetMarker();
-    renderBloodhoundLinesOnMaps(features);
+    renderBloodhoundLinesOnMaps(features, labelFeatures);
 
     if (k9Btn) k9Btn.classList.add("has-targets");
     if (k9Badge) {
@@ -8508,6 +8821,15 @@ if (document.readyState === "loading") {
       renderK9PopoverList();
     }
   }
+
+  window.azimuteOnOperatorMoved = function (lat, lng, speedMps) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    tac.myPos = { lat: lat, lng: lng };
+    if (Number.isFinite(speedMps) && speedMps >= 0) tac.mySpeedMps = speedMps;
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
+      updateBloodhoundVector();
+    }
+  };
 
   async function generateRouteToTarget(tLat, tLng, name) {
     const label = name || "Alfinete";
