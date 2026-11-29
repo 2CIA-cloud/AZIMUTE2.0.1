@@ -2399,6 +2399,11 @@
     if (typeof stopReconFlight === "function") stopReconFlight(true);
     if (typeof window.restoreReconTempLayer === "function") window.restoreReconTempLayer();
     if (typeof stopAllyFlyoverMonitor === "function") stopAllyFlyoverMonitor();
+    if (typeof window.azimuteStopDroneStrobe === "function") window.azimuteStopDroneStrobe();
+    if (document.body) document.body.classList.remove("az-drone-landscape-fs");
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){}); } catch (_) {}
+    const sugBox = document.getElementById("azReconAddressSuggestions");
+    if (sugBox) sugBox.style.display = "none";
     if (typeof window.updateDroneCraftOnMap === "function") window.updateDroneCraftOnMap(0, 0, 0, false);
     if (tac.roomCode && typeof broadcastPacket === "function") {
       broadcastPacket({ kind: "drone_pos", active: false });
@@ -2915,7 +2920,7 @@
       try { localStorage.setItem(RECON_CFG_KEY, JSON.stringify(reconCfg)); } catch (_) {}
     }
 
-    const SPEEDS = [0.25, 0.5, 1, 2, 3, 5];
+    const SPEEDS = [0.5, 1, 1.5, 2.5];
     const RECON_DEPTH_KEY = "az_tac_recon_depth_v1";
     const DEPTH_PRESETS = {
       superficial: { malhaCompleta: false, becosEscadas: false, semSaida: false, cercoBloqueio: false, raioXTopologico: false, vozJarvis: true },
@@ -2991,8 +2996,10 @@
     function setReconStatus(phaseTxt, etaTxt) {
       const ph = document.getElementById("azReconPhaseBadge");
       const et = document.getElementById("azReconEtaBadge");
+      const etOut = document.getElementById("azReconEtaOutside");
       if (ph && typeof phaseTxt === "string") ph.textContent = phaseTxt;
       if (et && typeof etaTxt === "string") et.textContent = etaTxt;
+      if (etOut && typeof etaTxt === "string") etOut.textContent = etaTxt;
     }
 
     function formatEtaSec(sec) {
@@ -3031,14 +3038,14 @@
         const dOp = calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, wps[0].lat, wps[0].lng).dist;
         if (dOp > 40) totalDist += dOp * 2;
       }
-      const avgSpeed = 48 * (Number(state.speedMult) || 1);
+      const avgSpeed = 96 * (Number(state.speedMult) || 1);
       const estSec = Math.max(4, totalDist / Math.max(12, avgSpeed));
       setReconStatus(null, formatEtaSec(estSec));
     }
 
     function makeRealisticDroneSvg(colorHex) {
       const col = colorHex || "#C5A869";
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 40 40" fill="none"><circle cx="9" cy="9" r="6.2" fill="rgba(13,13,13,0.45)" stroke="${col}" stroke-width="1.4" stroke-dasharray="6 2.5"/><circle cx="31" cy="9" r="6.2" fill="rgba(13,13,13,0.45)" stroke="${col}" stroke-width="1.4" stroke-dasharray="6 2.5"/><circle cx="9" cy="31" r="6.2" fill="rgba(13,13,13,0.45)" stroke="${col}" stroke-width="1.4" stroke-dasharray="6 2.5"/><circle cx="31" cy="31" r="6.2" fill="rgba(13,13,13,0.45)" stroke="${col}" stroke-width="1.4" stroke-dasharray="6 2.5"/><path d="M9.5 9.5L17 17M30.5 9.5L23 17M9.5 30.5L17 23M30.5 30.5L23 23" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/><path d="M9.5 9.5L17 17M30.5 9.5L23 17M9.5 30.5L17 23M30.5 30.5L23 23" stroke="${col}" stroke-width="1.4" stroke-linecap="round"/><circle cx="9" cy="9" r="2.1" fill="${col}"/><circle cx="31" cy="9" r="2.1" fill="${col}"/><circle cx="9" cy="31" r="2.1" fill="${col}"/><circle cx="31" cy="31" r="2.1" fill="${col}"/><path d="M17 12.5C17 11.2 18.3 10.5 20 10.5C21.7 10.5 23 11.2 23 12.5V26.5C23 28 21.7 29 20 29C18.3 29 17 28 17 26.5V12.5Z" fill="#0D0D0D" stroke="${col}" stroke-width="1.8"/><rect x="18.2" y="13.5" width="3.6" height="5" rx="1" fill="${col}" opacity="0.85"/><circle cx="20" cy="10.2" r="2" fill="#38BDF8" stroke="#0D0D0D" stroke-width="0.9"/><circle cx="17.8" cy="27.2" r="1.1" fill="#EF4444"/><circle cx="22.2" cy="27.2" r="1.1" fill="#22C55E"/></svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 48 48" fill="none"><circle cx="10" cy="10" r="7.5" fill="rgba(13,13,13,0.35)" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="8 3"/><circle cx="38" cy="10" r="7.5" fill="rgba(13,13,13,0.35)" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="8 3"/><circle cx="10" cy="38" r="7.5" fill="rgba(13,13,13,0.35)" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="8 3"/><circle cx="38" cy="38" r="7.5" fill="rgba(13,13,13,0.35)" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="8 3"/><path d="M5 10H15M33 10H43M5 38H15M33 38H43" stroke="#D1D5DB" stroke-width="1.4" stroke-linecap="round"/><path d="M10.5 10.5L20 19M37.5 10.5L28 19M10.5 37.5L20 29M37.5 37.5L28 29" stroke="#2B3038" stroke-width="3.6" stroke-linecap="round"/><path d="M10.5 10.5L20 19M37.5 10.5L28 19M10.5 37.5L20 29M37.5 37.5L28 29" stroke="#525866" stroke-width="1.3" stroke-linecap="round"/><circle cx="10" cy="10" r="2.2" fill="#111317" stroke="${col}" stroke-width="1"/><circle cx="38" cy="10" r="2.2" fill="#111317" stroke="${col}" stroke-width="1"/><circle cx="10" cy="38" r="2.2" fill="#111317" stroke="${col}" stroke-width="1"/><circle cx="38" cy="38" r="2.2" fill="#111317" stroke="${col}" stroke-width="1"/><path d="M20.5 13.5C20.5 11.5 22 10.5 24 10.5C26 10.5 27.5 11.5 27.5 13.5L28.5 25L27 33.5C27 34.8 25.6 35.8 24 35.8C22.4 35.8 21 34.8 21 33.5L19.5 25L20.5 13.5Z" fill="#1F242B" stroke="${col}" stroke-width="1.3"/><rect x="21.5" y="14" width="5" height="6" rx="1.2" fill="#111317" stroke="#4B5563" stroke-width="0.8"/><rect x="22" y="8.8" width="4" height="3.2" rx="1" fill="#0D0D0D" stroke="#9CA3AF" stroke-width="0.9"/><circle cx="24" cy="10.2" r="1.1" fill="#E5E7EB"/><circle cx="20.6" cy="32.5" r="1.3" fill="#EF4444"/><circle cx="27.4" cy="32.5" r="1.3" fill="#22C55E"/></svg>`;
     }
 
     function registerSvgImageOnMap(map, name, svg, size) {
@@ -3163,12 +3170,24 @@
       if (!map.getSource("az-drone-craft-src")) {
         map.addSource("az-drone-craft-src", { type: "geojson", data: emptyGeo });
         map.addLayer({
+          id: "az-drone-craft-strobe",
+          type: "circle",
+          source: "az-drone-craft-src",
+          paint: {
+            "circle-radius": 11,
+            "circle-color": "#EF4444",
+            "circle-opacity": 0.75,
+            "circle-stroke-width": 1.5,
+            "circle-stroke-color": "#FFFFFF"
+          }
+        });
+        map.addLayer({
           id: "az-drone-craft-layer",
           type: "symbol",
           source: "az-drone-craft-src",
           layout: {
             "icon-image": ["get", "ico"],
-            "icon-size": 1.0,
+            "icon-size": 1.05,
             "icon-rotate": ["get", "bearing"],
             "icon-rotation-alignment": "map",
             "icon-allow-overlap": true,
@@ -3270,20 +3289,51 @@
       showToast(`Polígono de ${state.destLabel} carregado no Drone Recon.`);
     });
 
+    let _droneStrobeTimer = 0;
+    let _droneStrobeOn = true;
+    window.azimuteStopDroneStrobe = function () {
+      if (_droneStrobeTimer) { clearInterval(_droneStrobeTimer); _droneStrobeTimer = 0; }
+    };
+    function ensureDroneStrobeRunning() {
+      if (_droneStrobeTimer) return;
+      const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      if (reducedMotion) return;
+      _droneStrobeTimer = setInterval(function () {
+        if (!tac.droneMode) { window.azimuteStopDroneStrobe(); return; }
+        _droneStrobeOn = !_droneStrobeOn;
+        const m = getActiveMap();
+        if (m && m.getLayer && m.getLayer("az-drone-craft-strobe")) {
+          try { m.setPaintProperty("az-drone-craft-strobe", "circle-opacity", _droneStrobeOn ? 0.85 : 0.12); } catch (_) {}
+        }
+      }, 450);
+    }
+
     let _lastDroneMqttTx = 0;
     window.updateDroneCraftOnMap = function (lng, lat, bearingDeg, show) {
       const m = getActiveMap();
       if (!m) return;
-      ensureReconLayers(m);
-      const src = m.getSource("az-drone-craft-src");
+      let src = m.getSource("az-drone-craft-src");
+      if (!src) {
+        ensureReconLayers(m);
+        src = m.getSource("az-drone-craft-src");
+      }
       if (!src) return;
       if (!show || typeof lng !== "number" || typeof lat !== "number") {
+        tac._droneCraftPos = null;
+        const dFab = document.getElementById("azDroneCenterFab");
+        if (dFab) dFab.style.display = "none";
         src.setData({ type: "FeatureCollection", features: [] });
         return;
       }
+      tac._droneCraftPos = { lng: lng, lat: lat, bearing: Number(bearingDeg) || 0 };
+      const dFabOn = document.getElementById("azDroneCenterFab");
+      if (dFabOn && tac.droneMode) dFabOn.style.display = "inline-flex";
       const myCol = typeof getColorHex === "function" ? getColorHex(tac.myColorId) : "#C5A869";
       const icoName = "az-drone-craft-" + myCol.replace("#", "");
-      registerSvgImageOnMap(m, icoName, makeRealisticDroneSvg(myCol), 52);
+      if (!m.hasImage || !m.hasImage(icoName)) {
+        registerSvgImageOnMap(m, icoName, makeRealisticDroneSvg(myCol), 56);
+      }
+      ensureDroneStrobeRunning();
       src.setData({
         type: "FeatureCollection",
         features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { bearing: Number(bearingDeg) || 0, ico: icoName } }]
@@ -4507,19 +4557,27 @@
     }
 
     let _reconSwitchedSat = false;
+    function updateReconVisionBtnUi() {
+      const vb = document.getElementById("azReconVisionToggleBtn");
+      if (!vb) return;
+      vb.textContent = tac.satMode ? "SATÉLITE" : "MAPA CLARO";
+      vb.classList.toggle("is-active", Boolean(tac.satMode));
+    }
     function applyReconTempLayer() {
-      if (tac.satMode && typeof toggleSatelliteMode === "function") {
+      if (!tac.satMode && typeof toggleSatelliteMode === "function") {
         _reconSwitchedSat = true;
         toggleSatelliteMode();
       }
+      updateReconVisionBtnUi();
     }
     window.restoreReconTempLayer = function () {
-      if (_reconSwitchedSat && !tac.satMode && typeof toggleSatelliteMode === "function") {
+      if (_reconSwitchedSat && tac.satMode && typeof toggleSatelliteMode === "function") {
         _reconSwitchedSat = false;
         toggleSatelliteMode();
       } else {
         _reconSwitchedSat = false;
       }
+      updateReconVisionBtnUi();
     };
 
     async function startReconFlight(pattern) {
@@ -4593,35 +4651,31 @@
         ? calcDistAndBearing(opOrigin.lat, opOrigin.lng, sectorWps[0].lat, sectorWps[0].lng).dist
         : 0;
 
-      if (opOrigin && distFromOp > 80 && sectorWps[0]) {
-        if (reconCfg.carRoute) {
-          setReconStatus("ROTA CARRO...", null);
-          const car = await fetchCarItinerary(opOrigin, sectorWps[0], sig);
-          if (car && car.coords.length >= 2) {
-            state.analysis.itinerario = car.steps;
-            state.analysis.carDistKm = car.distKm;
-            state.analysis.carDurMin = car.durMin;
-            transitCoords = car.coords.map(function (pt) { return { lng: pt[0], lat: pt[1], isTransit: true }; });
-            rthCoords = car.coords.slice().reverse().map(function (pt) { return { lng: pt[0], lat: pt[1], isRth: true }; });
-            ensureReconLayers(m);
-            if (m.getSource("az-recon-transit-src")) {
-              m.getSource("az-recon-transit-src").setData({
-                type: "FeatureCollection",
-                features: [{ type: "Feature", geometry: { type: "LineString", coordinates: car.coords }, properties: {} }]
-              });
-            }
-          }
+      if (opOrigin && distFromOp > 40 && sectorWps[0]) {
+        const stepsCount = Math.max(6, Math.min(24, Math.ceil(distFromOp / 120)));
+        const aerialLine = [];
+        for (let si = 1; si <= stepsCount; si++) {
+          const t = si / stepsCount;
+          const ptLng = opOrigin.lng + (sectorWps[0].lng - opOrigin.lng) * t;
+          const ptLat = opOrigin.lat + (sectorWps[0].lat - opOrigin.lat) * t;
+          transitCoords.push({ lng: ptLng, lat: ptLat, isTransit: true });
+          aerialLine.push([ptLng, ptLat]);
         }
-        if (!transitCoords.length) {
-          transitCoords = [{ lng: sectorWps[0].lng, lat: sectorWps[0].lat, isTransit: true }];
-          rthCoords = [{ lng: opOrigin.lng, lat: opOrigin.lat, isRth: true }];
-          ensureReconLayers(m);
-          if (m.getSource("az-recon-transit-src")) {
-            m.getSource("az-recon-transit-src").setData({
-              type: "FeatureCollection",
-              features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [[opOrigin.lng, opOrigin.lat], [sectorWps[0].lng, sectorWps[0].lat]] }, properties: {} }]
-            });
-          }
+        const lastScanWp = sectorWps[sectorWps.length - 1] || sectorWps[0];
+        for (let ri = 1; ri <= stepsCount; ri++) {
+          const t = ri / stepsCount;
+          rthCoords.push({
+            lng: lastScanWp.lng + (opOrigin.lng - lastScanWp.lng) * t,
+            lat: lastScanWp.lat + (opOrigin.lat - lastScanWp.lat) * t,
+            isRth: true
+          });
+        }
+        ensureReconLayers(m);
+        if (m.getSource("az-recon-transit-src")) {
+          m.getSource("az-recon-transit-src").setData({
+            type: "FeatureCollection",
+            features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [[opOrigin.lng, opOrigin.lat]].concat(aerialLine) }, properties: {} }]
+          });
         }
       }
 
@@ -4647,10 +4701,10 @@
       fetchSectorOsmOrOffline(sig).catch(function () {});
 
       // Monta missão completa com animações ligadas
-      state.waypoints = (reconCfg.animTransit && transitCoords.length)
+      state.waypoints = transitCoords.length
         ? transitCoords.concat(sectorWps)
         : sectorWps.slice();
-      state.rthWps = (reconCfg.animTransit && rthCoords.length) ? rthCoords : [];
+      state.rthWps = rthCoords.length ? rthCoords : [];
       state.wpIdx = 0;
       state.paused = false;
       state.targetZoom = 16.95;
@@ -4662,13 +4716,13 @@
       applyReconTempLayer();
       setReconSectorActiveColor(true);
 
-      const startPos = (reconCfg.animTransit && opOrigin && distFromOp > 80) ? opOrigin : (state.waypoints[0] || m.getCenter());
+      const startPos = (opOrigin && distFromOp > 40) ? opOrigin : (state.waypoints[0] || m.getCenter());
       const pauseBtn = document.getElementById("azReconPauseBtn");
       if (pauseBtn) pauseBtn.textContent = "PAUSAR";
       if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
 
-      if (typeof m.jumpTo === "function") {
-        m.jumpTo({ center: [startPos.lng, startPos.lat], zoom: (state.waypoints[0] && state.waypoints[0].isTransit) ? 15.8 : 16.95, pitch: 42 });
+      if (typeof m.easeTo === "function") {
+        m.easeTo({ center: [startPos.lng, startPos.lat], zoom: (state.waypoints[0] && state.waypoints[0].isTransit) ? 16.0 : 16.95, pitch: 42, duration: 350 });
       }
       if (typeof window.updateDroneCraftOnMap === "function") {
         window.updateDroneCraftOnMap(startPos.lng, startPos.lat, m.getBearing ? m.getBearing() : 0, true);
@@ -4688,6 +4742,9 @@
 
       let lastTs = performance.now();
       let lastEtaTs = 0;
+      let lastFeatScanTs = 0;
+      let lastZoomTarget = 16.75;
+      let lastPitchTarget = 40;
       function tickRecon(now) {
         if (!tac.droneMode || tac.droneType !== "recon") { tac.reconRaf = 0; return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -4741,7 +4798,7 @@
             }
           }
 
-          const baseSpeed = (wp.isTransit || wp.isRth) ? Math.max(60, Math.min(300, info.dist * 0.25)) : 44;
+          const baseSpeed = (wp.isTransit || wp.isRth) ? Math.max(120, Math.min(480, info.dist * 0.45)) : 88;
           const stepM = baseSpeed * state.speedMult * dt;
           let nextLat = c.lat, nextLng = c.lng;
           if (info.dist <= Math.max(10, stepM)) {
@@ -4804,10 +4861,14 @@
             window.updateDroneCraftOnMap(nextLng, nextLat, info.bearing, true);
           }
 
-          // Amostragem contínua em tempo real das ruas/becos/escadas na viewport durante o voo
-          if (!wp.isTransit && !wp.isRth && now - lastEtaTs > 350 && typeof m.queryRenderedFeatures === "function") {
+          // Amostragem contínua throttled (1200ms) com bbox compacto ao redor do drone (60fps safe)
+          if (!wp.isTransit && !wp.isRth && now - lastFeatScanTs > 1200 && typeof m.queryRenderedFeatures === "function") {
+            lastFeatScanTs = now;
             try {
-              const vFeats = m.queryRenderedFeatures();
+              const ptScreen = typeof m.project === "function" ? m.project([nextLng, nextLat]) : null;
+              const vFeats = ptScreen
+                ? m.queryRenderedFeatures([[ptScreen.x - 45, ptScreen.y - 45], [ptScreen.x + 45, ptScreen.y + 45]])
+                : [];
               let vChanged = false;
               const a = state.analysis;
               const pushUniq = function (arr, name, coords, lat, lng, kind, vp) {
@@ -4885,36 +4946,41 @@
             }
           }
 
-          // ETA e fase dentro da barra (sem sobrepor mapa)
+          // ETA, alvo de zoom e audio pitch throttled (350ms) para manter 60fps estaveis
           if (now - lastEtaTs > 350) {
             lastEtaTs = now;
             let remDist = info.dist;
             for (let k = state.wpIdx; k < state.waypoints.length - 1; k++) {
               remDist += calcDistAndBearing(state.waypoints[k].lat, state.waypoints[k].lng, state.waypoints[k + 1].lat, state.waypoints[k + 1].lng).dist;
             }
-            const etaSec = remDist / Math.max(15, 44 * state.speedMult);
-            const destTxt = state.destLabel ? (" → " + state.destLabel.toUpperCase()) : "";
-            const tag = wp.isRth ? "RETORNO RTH" : (wp.isTransit ? ("TRÂNSITO" + destTxt) : "VARREDURA");
+            const etaSec = remDist / Math.max(30, 88 * state.speedMult);
+            const destTxt = state.destLabel ? (" -> " + state.destLabel.toUpperCase()) : "";
+            const tag = wp.isRth ? "RETORNO RTH" : (wp.isTransit ? ("TRANSITO" + destTxt) : "VARREDURA");
             setReconStatus(tag, formatEtaSec(etaSec));
+
+            let nearbyAlleys = 0;
+            for (let ri = 0; ri < state.revealedFeatures.length; ri++) {
+              const rf = state.revealedFeatures[ri];
+              if (rf && rf.mid && calcDistAndBearing(nextLat, nextLng, rf.mid.lat, rf.mid.lng).dist <= 95) nearbyAlleys++;
+            }
+            lastZoomTarget = (wp.isTransit || wp.isRth) ? 15.8 : (nearbyAlleys >= 2 ? 17.55 : 16.75);
+            lastPitchTarget = (wp.isTransit || wp.isRth) ? 35 : (nearbyAlleys >= 2 ? 48 : 40);
+
+            if (typeof window.updateDroneAvataPitch === "function") {
+              window.updateDroneAvataPitch(0.85 + state.speedMult * 0.14);
+            }
           }
 
-          // Auto-Altitude suave (60fps lerp)
+          // Auto-Altitude suave (60fps lerp sem alocacoes)
           if (Date.now() > state.manualZoomUntil) {
-            let nearbyAlleys = 0;
-            state.revealedFeatures.concat(state.pendingFeatures).forEach(function (rf) {
-              if (calcDistAndBearing(nextLat, nextLng, rf.mid.lat, rf.mid.lng).dist <= 95) nearbyAlleys++;
-            });
-            state.targetZoom = (wp.isTransit || wp.isRth) ? 15.8 : (nearbyAlleys >= 2 ? 17.55 : 16.75);
-            state.targetPitch = (wp.isTransit || wp.isRth) ? 35 : (nearbyAlleys >= 2 ? 48 : 40);
+            state.targetZoom = lastZoomTarget;
+            state.targetPitch = lastPitchTarget;
             curZ = curZ + (state.targetZoom - curZ) * Math.min(1, dt * 1.8);
             curP = curP + (state.targetPitch - curP) * Math.min(1, dt * 1.8);
           }
 
           if (typeof m.jumpTo === "function") {
             m.jumpTo({ center: [nextLng, nextLat], zoom: curZ, pitch: curP });
-          }
-          if (typeof window.updateDroneAvataPitch === "function") {
-            window.updateDroneAvataPitch(0.85 + state.speedMult * 0.14);
           }
         }
         tac.reconRaf = requestAnimationFrame(tickRecon);
@@ -4944,14 +5010,17 @@
     function armSectorPick(mode) {
       const m = getActiveMap();
       if (!m || typeof m.on !== "function") return;
+      if (typeof window._azBindReconHandleDrag === "function") window._azBindReconHandleDrag();
       state.shapeMode = mode;
       state.customPolygon = null;
       state.pickStep = 0;
       if (state.mapClickHandler) { m.off("click", state.mapClickHandler); state.mapClickHandler = null; }
-      const rWrap = document.getElementById("azReconRadiusWrap");
-      if (rWrap) rWrap.style.display = mode === "circle" ? "inline-flex" : "none";
-      const floatR = document.getElementById("azReconFloatRadius");
-      if (floatR) floatR.style.display = mode === "circle" ? "inline-block" : "none";
+      if (mode === "rect" && (!state.rectCornerA || !state.rectCornerB) && typeof m.getCenter === "function") {
+        const mc = m.getCenter();
+        state.rectCornerA = { lng: mc.lng - 0.004, lat: mc.lat + 0.003 };
+        state.rectCornerB = { lng: mc.lng + 0.004, lat: mc.lat - 0.003 };
+        drawReconSectorBoundary();
+      }
       const infoEl = document.getElementById("azReconConfirmInfo");
       if (infoEl) infoEl.textContent = mode === "circle" ? "Toque no mapa para cravar o centro" : "Toque 2 cantos opostos";
       setHudCollapsedForPick(true);
@@ -4999,6 +5068,9 @@
     });
 
     function adjustConfirmSectorScale(deltaMeters, scaleFactor) {
+      if (!state.center && !state.rectCornerA) {
+        if (typeof window.initReconSectorAtOrigin === "function") window.initReconSectorAtOrigin();
+      }
       if (state.shapeMode === "circle" && state.center) {
         state.radiusM = Math.max(100, Math.min(3990, state.radiusM + deltaMeters));
         const mainRad = document.getElementById("azReconRadiusSlider");
@@ -5031,16 +5103,23 @@
     }
     onClick("azReconFloatMinusBtn", function () { adjustConfirmSectorScale(-100, 0.85); });
     onClick("azReconFloatPlusBtn", function () { adjustConfirmSectorScale(100, 1.15); });
+    onClick("azReconAreaMinusBtn", function () { adjustConfirmSectorScale(-100, 0.85); });
+    onClick("azReconAreaPlusBtn", function () { adjustConfirmSectorScale(100, 1.15); });
+    onClick("azReconVisionToggleBtn", function () {
+      if (typeof toggleSatelliteMode === "function") toggleSatelliteMode();
+      updateReconVisionBtnUi();
+    });
 
     // Arraste interativo das alças (bolinhas) da geometria no mapa
-    (function bindReconHandleDrag() {
+    window._azBindReconHandleDrag = function bindReconHandleDrag() {
       const m = getActiveMap();
       if (!m || typeof m.on !== "function" || m._azReconHandleBound) return;
       m._azReconHandleBound = true;
       let dragKind = null;
       const startDrag = function (ev) {
         if (!tac.droneMode || tac.droneType !== "recon" || !m.getLayer("az-recon-handles-layer")) return;
-        const feats = m.queryRenderedFeatures(ev.point, { layers: ["az-recon-handles-layer"] });
+        const box = [[ev.point.x - 24, ev.point.y - 24], [ev.point.x + 24, ev.point.y + 24]];
+        const feats = m.queryRenderedFeatures(box, { layers: ["az-recon-handles-layer"] });
         if (!feats || !feats.length) return;
         dragKind = feats[0].properties && feats[0].properties.handleKind;
         if (!dragKind) return;
@@ -5078,6 +5157,59 @@
       m.on("touchmove", moveDrag);
       m.on("mouseup", endDrag);
       m.on("touchend", endDrag);
+    };
+    window._azBindReconHandleDrag();
+
+    (function bindReconAddressAutocomplete() {
+      const inp = document.getElementById("azReconDestInput");
+      const box = document.getElementById("azReconAddressSuggestions");
+      if (!inp || !box || inp._azAcBound) return;
+      inp._azAcBound = true;
+      let timer = 0;
+      inp.addEventListener("input", function () {
+        clearTimeout(timer);
+        const q = (inp.value || "").trim();
+        if (q.length < 3) { box.style.display = "none"; box.innerHTML = ""; return; }
+        timer = setTimeout(async function () {
+          try {
+            const url = `https://photon.komoot.io/api/?limit=6&lat=-19.9191&lon=-43.9386&q=${encodeURIComponent(q + " Minas Gerais")}`;
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const data = await res.json();
+            const feats = (data && Array.isArray(data.features)) ? data.features : [];
+            if (!feats.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+            box.innerHTML = "";
+            feats.forEach(function (f) {
+              const p = f.properties || {};
+              const coords = f.geometry && f.geometry.coordinates;
+              if (!coords) return;
+              const title = p.street || p.name || q;
+              const sub = [p.district || p.suburb || "", p.city || ""].filter(Boolean).join(" • ");
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 8px;background:#0D0D0D;color:#FFFFFF;border:none;border-bottom:1px solid #262626;font-size:11px;cursor:pointer;";
+              btn.innerHTML = `<strong style="color:#C5A869;">${String(title).replace(/</g,"&lt;")}</strong>` + (sub ? ` <span style="color:#9CA3AF;font-size:10px;">(${String(sub).replace(/</g,"&lt;")})</span>` : "");
+              btn.addEventListener("click", function () {
+                inp.value = title;
+                box.style.display = "none";
+                state.destLabel = title;
+                state.shapeMode = "circle";
+                state.center = { lng: Number(coords[0]), lat: Number(coords[1]) };
+                state.rectCornerA = null;
+                state.rectCornerB = null;
+                drawReconSectorBoundary();
+                const m = getActiveMap();
+                if (m && typeof m.easeTo === "function") {
+                  m.easeTo({ center: [state.center.lng, state.center.lat], zoom: 16.0, pitch: 42, duration: 450 });
+                }
+                setReconStatus("SETOR MARCADO", null);
+              });
+              box.appendChild(btn);
+            });
+            box.style.display = "block";
+          } catch (_) {}
+        }, 320);
+      });
     })();
 
     const floatRad = document.getElementById("azReconFloatRadius");
@@ -5238,7 +5370,7 @@
         const sp = Number(btn.getAttribute("data-recon-speed")) || 1;
         state.speedMult = sp;
         const lbl = document.getElementById("azReconSpeedLabel");
-        if (lbl) lbl.textContent = sp + "x";
+        if (lbl) lbl.textContent = sp + "X";
         document.querySelectorAll("[data-recon-speed]").forEach(function (b) {
           b.classList.toggle("is-active", Number(b.getAttribute("data-recon-speed")) === sp);
         });
@@ -5356,14 +5488,14 @@
       const idx = SPEEDS.indexOf(state.speedMult);
       state.speedMult = SPEEDS[Math.max(0, (idx < 0 ? 2 : idx) - 1)];
       const lbl = document.getElementById("azReconSpeedLabel");
-      if (lbl) lbl.textContent = state.speedMult + "x";
+      if (lbl) lbl.textContent = state.speedMult + "X";
       updateReconEtaEstimate();
     });
     onClick("azReconSpeedUpBtn", function () {
       const idx = SPEEDS.indexOf(state.speedMult);
       state.speedMult = SPEEDS[Math.min(SPEEDS.length - 1, (idx < 0 ? 2 : idx) + 1)];
       const lbl = document.getElementById("azReconSpeedLabel");
-      if (lbl) lbl.textContent = state.speedMult + "x";
+      if (lbl) lbl.textContent = state.speedMult + "X";
       updateReconEtaEstimate();
     });
     onClick("azReconRthBtn", function () {
@@ -5612,5 +5744,69 @@
 
   window._azStartMapOrbitAround = startMapOrbitAround;
   window._azOpenDroneMode = openDroneMode;
+
+  window.azimuteCenterOnDrone = function () {
+    const m = getActiveMap();
+    const pos = tac._droneCraftPos || (m && typeof m.getCenter === "function" ? m.getCenter() : null);
+    if (!m || !pos || typeof m.easeTo !== "function") return;
+    tac.droneFollowCamera = true;
+    const dFab = document.getElementById("azDroneCenterFab");
+    if (dFab) dFab.classList.add("is-active");
+    m.easeTo({
+      center: [pos.lng, pos.lat],
+      zoom: Math.max(typeof m.getZoom === "function" ? m.getZoom() : 17, 17),
+      duration: 380,
+      essential: true
+    });
+  };
+  (function bindDroneCenterFab() {
+    const dFab = document.getElementById("azDroneCenterFab");
+    if (dFab && !dFab._azBound) {
+      dFab._azBound = true;
+      dFab.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.azimuteCenterOnDrone();
+      });
+    }
+    const m = getActiveMap();
+    if (m && typeof m.on === "function" && !m._azDroneDragReleaseBound) {
+      m._azDroneDragReleaseBound = true;
+      m.on("dragstart", function () {
+        tac.droneFollowCamera = false;
+        const btn = document.getElementById("azDroneCenterFab");
+        if (btn) btn.classList.remove("is-active");
+      });
+    }
+  })();
+
+  window.azimuteHideDroneUiOnTabLeave = function () {
+    if (tac.droneMode) {
+      closeDroneMode(true);
+    }
+    ["azDroneHudBar", "azDroneReticle", "azReconConfirmAreaBar", "azReconQMarkCard", "azDroneSticksLayer", "azGeoSearchReconBtn", "azReconAddressSuggestions", "azDroneCenterFab"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove("is-open", "is-active");
+        el.style.display = "none";
+      }
+    });
+  };
+
+  (function bindDroneLandscapeFullscreen() {
+    function syncLandscapeFs() {
+      if (!tac.droneMode) return;
+      const isLandscape = window.innerWidth > window.innerHeight && window.innerWidth <= 1024;
+      if (document.body) document.body.classList.toggle("az-drone-landscape-fs", isLandscape);
+      try {
+        if (isLandscape && !document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(function () {});
+        } else if (!isLandscape && document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(function () {});
+        }
+      } catch (_) {}
+    }
+    window.addEventListener("orientationchange", function () { setTimeout(syncLandscapeFs, 180); });
+    window.addEventListener("resize", syncLandscapeFs);
+  })();
   window._azSyncStealthUi = syncStealthUi;
 })();

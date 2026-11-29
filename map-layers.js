@@ -299,7 +299,7 @@ if (window.__azimuteGeoInitialized) {
   let destMarker = null;
   let pinMarkers = [];
   let followGps = true;
-  let headingUpMode = true;
+  let headingUpMode = false;
   let firstGpsFix = true;
   let localPoints = [];
 
@@ -316,7 +316,7 @@ if (window.__azimuteGeoInitialized) {
     deplans: localStorage.getItem("az_layer_deplans") !== "0"
   };
 
-  let currentTravelMode = "carro";
+  let currentTravelMode = null;
   let currentDestination = null;
   let activeRouteDest = null;
   let activeRouteSteps = [];
@@ -1174,9 +1174,9 @@ if (window.__azimuteGeoInitialized) {
           source: srcId,
           layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": mapTheme === "light" ? "#1E3A8A" : "#0B1120",
-            "line-width": lineWidth + 4.5,
-            "line-opacity": 0.95
+            "line-color": "#010101",
+            "line-width": lineWidth + 6,
+            "line-opacity": 0.96
           }
         });
       }
@@ -1187,7 +1187,7 @@ if (window.__azimuteGeoInitialized) {
           source: srcId,
           layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": mapTheme === "light" ? "#2563EB" : "#38BDF8",
+            "line-color": "#C5A869",
             "line-width": lineWidth,
             "line-opacity": 1
           }
@@ -1318,14 +1318,14 @@ if (window.__azimuteGeoInitialized) {
         : []
     };
 
-    if (ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 6)) {
+    if (ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 9)) {
       map.getSource("az-route-src").setData(geojson);
     } else {
       map.once("idle", updateRouteSources);
     }
 
     if (radarMap) {
-      if (ensureRouteLayers(radarMap, "az-radar-route-src", null, "az-radar-route-line", 4.5)) {
+      if (ensureRouteLayers(radarMap, "az-radar-route-src", null, "az-radar-route-line", 6)) {
         radarMap.getSource("az-radar-route-src").setData(geojson);
       } else {
         radarMap.once("idle", updateRouteSources);
@@ -1339,7 +1339,7 @@ if (window.__azimuteGeoInitialized) {
     if (curStyle) map._azLastSetupStyle = curStyle;
     enhanceMapReadability(map, mapTheme);
     ensureLocalLayers();
-    ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 6);
+    ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 9);
     if (activeRouteCoords.length) updateRouteSources();
     refreshAllMapMarkersLayer();
   }
@@ -1978,8 +1978,10 @@ if (window.__azimuteGeoInitialized) {
         <strong>${title}</strong>
         ${subtitle ? `<div style="font-size:11px; color:#9E9A8F; margin-top:2px;">${subtitle}</div>` : ""}
         <div class="az-geo-popup-actions">
-          <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', false)">Traçar Rota</button>
-          <button type="button" class="start-nav" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', true)">Iniciar</button>
+          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('pe')">A PÉ</button>
+          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('carro')">CARRO</button>
+          <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', false)">GERAR ROTA</button>
+          ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover Chegada</button>` : ""}
           ${saveBtnHtml}
           <a href="${gmaps}" target="_blank" rel="noopener">Maps</a>
           <a href="${waze}" target="_blank" rel="noopener">Waze</a>
@@ -1998,8 +2000,22 @@ if (window.__azimuteGeoInitialized) {
     hideSearchResults();
 
     currentDestination = { title, subtitle, lat, lng };
+    activeRouteDest = null;
+    activeRouteSteps = [];
+    activeRouteCoords = [];
+    isNavigationStarted = false;
+    updateRouteSources();
     if (routeBox) routeBox.classList.add("is-open");
-    if (startNavBtn) startNavBtn.style.display = "none";
+    if (startNavBtn) {
+      startNavBtn.disabled = true;
+      startNavBtn.style.display = "none";
+    }
+    if (routeNowBtn) routeNowBtn.disabled = !currentTravelMode;
+    if (statusEl) {
+      statusEl.textContent = currentTravelMode
+        ? "Modal " + (currentTravelMode === "pe" ? "A PE" : currentTravelMode === "moto" ? "MOTO" : "CARRO") + " ativo. Toque em GERAR ROTA."
+        : "Selecione A PE ou CARRO e toque em GERAR ROTA.";
+    }
 
     if (destMarker) destMarker.remove();
     const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
@@ -2089,13 +2105,17 @@ if (window.__azimuteGeoInitialized) {
       map.stop();
       map.resize();
       setFollowState(true);
-      setHeadingUpState(true);
-      refreshStabilizedHeading(true);
+      setHeadingUpState(Boolean(isNavigationStarted));
+      if (isNavigationStarted) refreshStabilizedHeading(true);
+      const navPadTop = isNavigationStarted
+        ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
+        : 0;
       map.easeTo({
         center: [lastPos[1], lastPos[0]],
-        zoom: isNavigationStarted ? 18 : 17.5,
+        zoom: isNavigationStarted ? 18.2 : 17.5,
         bearing: stableHeading,
-        pitch: isNavigationStarted ? 52 : map.getPitch(),
+        pitch: isNavigationStarted ? 62 : map.getPitch(),
+        padding: { top: navPadTop, bottom: isNavigationStarted ? 20 : 0, left: 0, right: 0 },
         duration: 400
       });
       statusEl.textContent = "Centralizado na sua posicao";
@@ -2143,20 +2163,61 @@ if (window.__azimuteGeoInitialized) {
     });
   }
 
+  window.azimuteSetTravelMode = function (mode) {
+    if (!mode) return;
+    currentTravelMode = mode;
+    if (modesWrap) {
+      modesWrap.querySelectorAll("button[data-mode]").forEach((b) => {
+        const match = b.getAttribute("data-mode") === mode;
+        b.classList.toggle("active", match);
+        b.classList.toggle("subtle", !match);
+      });
+    }
+    const k9Modes = document.getElementById("azK9Modes");
+    if (k9Modes) {
+      k9Modes.querySelectorAll("button[data-k9-mode]").forEach((b) => {
+        const match = b.getAttribute("data-k9-mode") === mode || (mode === "moto" && b.getAttribute("data-k9-mode") === "carro");
+        b.style.borderColor = match ? "#C5A869" : "";
+        b.style.color = match ? "#C5A869" : "";
+        b.style.background = match ? "#161616" : "";
+      });
+    }
+    if (routeNowBtn) routeNowBtn.disabled = false;
+
+    if (typeof window.azimuteRefreshK9Routes === "function") {
+      window.azimuteRefreshK9Routes();
+    }
+
+    if (isNavigationStarted && activeRouteDest) {
+      window.azimuteGeoRouteTo(activeRouteDest.lat, activeRouteDest.lng, activeRouteDest.name, true);
+    } else if (activeRouteDest) {
+      activeRouteDest = null;
+      activeRouteSteps = [];
+      activeRouteCoords = [];
+      updateRouteSources();
+      if (startNavBtn) {
+        startNavBtn.disabled = true;
+        startNavBtn.style.display = "none";
+      }
+      if (statusEl) statusEl.textContent = "Modal alterado. Toque em GERAR ROTA.";
+    } else if (currentDestination && statusEl) {
+      statusEl.textContent = "Modal " + (mode === "pe" ? "A PE" : mode === "moto" ? "MOTO" : "CARRO") + " selecionado. Toque em GERAR ROTA.";
+    }
+  };
+
   if (modesWrap) {
     modesWrap.querySelectorAll("button[data-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        currentTravelMode = btn.getAttribute("data-mode");
-        modesWrap.querySelectorAll("button").forEach((b) => {
-          b.classList.remove("active");
-          b.classList.add("subtle");
-        });
-        btn.classList.add("active");
-        btn.classList.remove("subtle");
+        window.azimuteSetTravelMode(btn.getAttribute("data-mode"));
+      });
+    });
+  }
 
-        if (activeRouteDest) {
-          window.azimuteGeoRouteTo(activeRouteDest.lat, activeRouteDest.lng, activeRouteDest.name, isNavigationStarted);
-        }
+  const k9ModesWrap = document.getElementById("azK9Modes");
+  if (k9ModesWrap) {
+    k9ModesWrap.querySelectorAll("button[data-k9-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.azimuteSetTravelMode(btn.getAttribute("data-k9-mode"));
       });
     });
   }
@@ -2169,13 +2230,15 @@ if (window.__azimuteGeoInitialized) {
     });
   }
 
+  window.azimuteGetTravelMode = () => currentTravelMode;
+
   window.azimuteStartActiveNavigation = function () {
-    if (!activeRouteDest && currentDestination) {
-      window.azimuteGeoRouteTo(currentDestination.lat, currentDestination.lng, currentDestination.title, true);
+    if (!activeRouteDest || !Array.isArray(activeRouteCoords) || activeRouteCoords.length < 2) {
+      if (statusEl) statusEl.textContent = "Gere a rota primeiro antes de iniciar";
       return;
     }
-    if (!activeRouteDest) return;
 
+    if (!lastPos) syncFromMainAzimuteGps(false);
     isNavigationStarted = true;
     userTouchPauseUntil = 0;
     handlingFreezeUntil = 0;
@@ -2190,20 +2253,26 @@ if (window.__azimuteGeoInitialized) {
       destMarker.togglePopup();
     }
 
-    if (lastPos) {
+    const camLatLng = lastPos || activeRouteCoords[0];
+    if (camLatLng) {
+      const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
+      const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       map.stop();
       map.flyTo({
-        center: [lastPos[1], lastPos[0]],
-        zoom: 18,
-        pitch: 52,
+        center: [camLatLng[1], camLatLng[0]],
+        zoom: 18.2,
+        pitch: 62,
         bearing: stableHeading,
-        duration: 550
+        padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
+        duration: reducedMotion ? 0 : 550,
+        essential: true
       });
     }
 
     if (tbtBar) tbtBar.classList.add("is-active");
     if (startNavBtn) {
-      startNavBtn.innerHTML = `<span>Em Navegação</span>`;
+      startNavBtn.disabled = true;
+      startNavBtn.innerHTML = `<span>EM NAVEGACAO</span>`;
     }
     updateTurnByTurnProgress();
     window.azimuteUpdateRadarHudVisibility();
@@ -2327,9 +2396,17 @@ if (window.__azimuteGeoInitialized) {
       activeRouteCoords = [];
       isNavigationStarted = false;
       updateRouteSources();
-      map.easeTo({ pitch: 0, zoom: 16, duration: 300 });
+      map.easeTo({
+        pitch: 0,
+        zoom: 16,
+        padding: { top: 0, bottom: 0, left: 0, right: 0 },
+        duration: 300
+      });
       if (tbtBar) tbtBar.classList.remove("is-active");
-      if (startNavBtn) startNavBtn.style.display = "none";
+      if (startNavBtn) {
+        startNavBtn.disabled = true;
+        startNavBtn.style.display = "none";
+      }
       window.azimuteUpdateRadarHudVisibility();
       statusEl.textContent = "Rota encerrada";
       drawOrbeVectorAndRing();
@@ -2364,6 +2441,18 @@ if (window.__azimuteGeoInitialized) {
   }
 
   window.azimuteGeoRouteTo = async function (destLat, destLng, destName, autoStartNav) {
+    if (!currentTravelMode) {
+      currentDestination = { title: destName || "Destino", subtitle: "", lat: destLat, lng: destLng };
+      if (targetEl) targetEl.innerHTML = `Destino: <strong>${currentDestination.title}</strong>`;
+      if (routeBox) routeBox.classList.add("is-open");
+      if (routeNowBtn) routeNowBtn.disabled = true;
+      if (startNavBtn) {
+        startNavBtn.disabled = true;
+        startNavBtn.style.display = "none";
+      }
+      if (statusEl) statusEl.textContent = "Selecione A PE ou CARRO antes de GERAR ROTA";
+      return;
+    }
     if (!lastPos) {
       syncFromMainAzimuteGps(false);
     }
@@ -2374,6 +2463,10 @@ if (window.__azimuteGeoInitialized) {
 
     activeRouteDest = { lat: destLat, lng: destLng, name: destName };
     if (routeBox) routeBox.classList.add("is-open");
+    if (startNavBtn) {
+      startNavBtn.disabled = true;
+      startNavBtn.style.display = "none";
+    }
     statusEl.textContent = "Calculando rota (" + currentTravelMode + ")...";
 
     const [origLat, origLng] = lastPos;
@@ -2381,6 +2474,14 @@ if (window.__azimuteGeoInitialized) {
     const route = await fetchOsrmRoute(origLat, origLng, destLat, destLng, isWalking);
 
     if (!route || !route.geometry || !Array.isArray(route.geometry.coordinates)) {
+      activeRouteDest = null;
+      activeRouteCoords = [];
+      activeRouteSteps = [];
+      updateRouteSources();
+      if (startNavBtn) {
+        startNavBtn.disabled = true;
+        startNavBtn.style.display = "none";
+      }
       statusEl.textContent = "Nao foi possivel calcular a rota (verifique conexao)";
       return;
     }
@@ -2406,8 +2507,9 @@ if (window.__azimuteGeoInitialized) {
     targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${min} min]</strong>`;
 
     if (startNavBtn) {
+      startNavBtn.disabled = false;
       startNavBtn.style.display = "inline-flex";
-      startNavBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg><span>Iniciar</span>`;
+      startNavBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg><span>INICIAR ROTA</span>`;
     }
 
     if (autoStartNav) {
@@ -2422,7 +2524,7 @@ if (window.__azimuteGeoInitialized) {
       if (tbtBar) tbtBar.classList.add("is-active");
       updateTurnByTurnProgress();
       window.azimuteUpdateRadarHudVisibility();
-      statusEl.textContent = `Rota pronta (${km} km • ~${min} min). Toque em Iniciar.`;
+      statusEl.textContent = `Rota pronta (${km} km • ~${min} min). Toque em INICIAR ROTA.`;
     }
   };
 
@@ -2579,9 +2681,13 @@ if (window.__azimuteGeoInitialized) {
   };
 
   window.azimuteDeletePin = function (pinId) {
+    const removed = savedPins.find((p) => p.id === pinId);
     savedPins = savedPins.filter((p) => p.id !== pinId);
     persistPins();
     renderSavedPins();
+    if (removed && ((activeRouteDest && Math.abs(activeRouteDest.lat - removed.lat) < 0.0003 && Math.abs(activeRouteDest.lng - removed.lng) < 0.0003) || (currentDestination && Math.abs(currentDestination.lat - removed.lat) < 0.0003 && Math.abs(currentDestination.lng - removed.lng) < 0.0003))) {
+      window.azimuteClearDestinationAndRoute();
+    }
     statusEl.textContent = "Alfinete removido";
   };
 
@@ -2674,27 +2780,45 @@ if (window.__azimuteGeoInitialized) {
     if (followGps) setFollowState(false);
   });
 
-  if (clearBtn) clearBtn.addEventListener("click", () => {
+  window.azimuteGetActiveRouteDest = () => activeRouteDest || currentDestination;
+
+  window.azimuteClearDestinationAndRoute = function () {
+    if (typeof window.azClearGeoSearchGeometry === "function") {
+      window.azClearGeoSearchGeometry();
+    }
     if (destMarker) {
       destMarker.remove();
       destMarker = null;
     }
     hideSearchResults();
-    searchInput.value = "";
+    if (searchInput) searchInput.value = "";
     currentDestination = null;
     activeRouteDest = null;
     activeRouteSteps = [];
     activeRouteCoords = [];
     isNavigationStarted = false;
     updateRouteSources();
-    map.easeTo({ pitch: 0, duration: 250 });
+    if (map) {
+      map.easeTo({
+        pitch: 0,
+        padding: { top: 0, bottom: 0, left: 0, right: 0 },
+        duration: 250
+      });
+    }
     if (routeBox) routeBox.classList.remove("is-open");
-    if (startNavBtn) startNavBtn.style.display = "none";
+    if (startNavBtn) {
+      startNavBtn.disabled = true;
+      startNavBtn.style.display = "none";
+    }
     if (tbtBar) tbtBar.classList.remove("is-active");
     window.azimuteUpdateRadarHudVisibility();
-    targetEl.innerHTML = "Destino: <strong>Nenhum</strong>";
-    statusEl.textContent = lastPos ? "GPS ativo" : "Aguardando GPS...";
+    if (targetEl) targetEl.innerHTML = "Destino: <strong>Nenhum</strong>";
+    if (statusEl) statusEl.textContent = lastPos ? "GPS ativo" : "Aguardando GPS...";
     drawOrbeVectorAndRing();
+  };
+
+  if (clearBtn) clearBtn.addEventListener("click", () => {
+    window.azimuteClearDestinationAndRoute();
   });
 
   function normalizeSearchText(str) {
@@ -2704,6 +2828,109 @@ if (window.__azimuteGeoInitialized) {
       .toLowerCase()
       .trim();
   }
+
+  let _geoSearchGeomAbort = null;
+  function ensureGeoSearchHighlightLayers(targetMap) {
+    if (!targetMap || !targetMap.isStyleLoaded()) return false;
+    try {
+      if (!targetMap.getSource("az-search-geom-src")) {
+        targetMap.addSource("az-search-geom-src", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+      }
+      if (!targetMap.getLayer("az-search-poly-fill")) {
+        targetMap.addLayer({
+          id: "az-search-poly-fill",
+          type: "fill",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+          paint: { "fill-color": "#C5A869", "fill-opacity": 0.08 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-poly-outline")) {
+        targetMap.addLayer({
+          id: "az-search-poly-outline",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#C5A869", "line-width": 2.5, "line-opacity": 0.95 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-line-casing")) {
+        targetMap.addLayer({
+          id: "az-search-line-casing",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#010101", "line-width": 11, "line-opacity": 0.95 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-line-core")) {
+        targetMap.addLayer({
+          id: "az-search-line-core",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#C5A869", "line-width": 6, "line-opacity": 1 }
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  window.azClearGeoSearchGeometry = function () {
+    if (_geoSearchGeomAbort) { try { _geoSearchGeomAbort.abort(); } catch (_) {} _geoSearchGeomAbort = null; }
+    if (map && map.getSource && map.getSource("az-search-geom-src")) {
+      map.getSource("az-search-geom-src").setData({ type: "FeatureCollection", features: [] });
+    }
+  };
+
+  window.azShowGeoSearchGeometry = async function (opt) {
+    if (!opt) return;
+    window.azClearGeoSearchGeometry();
+    let g = opt.geojson || null;
+    if (!g || g.type === "Point") {
+      try {
+        _geoSearchGeomAbort = new AbortController();
+        const qStr = [opt.title, opt.subtitle, "Minas Gerais, Brasil"].filter(Boolean).join(", ");
+        const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=1&countrycodes=br&q=${encodeURIComponent(qStr)}`;
+        const res = await fetch(url, { signal: _geoSearchGeomAbort.signal });
+        if (res.ok) {
+          const arr = await res.json();
+          if (Array.isArray(arr) && arr[0] && arr[0].geojson && arr[0].geojson.type !== "Point") {
+            g = arr[0].geojson;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!g || g.type === "Point" || !map) return;
+    const drawGeom = function () {
+      if (!ensureGeoSearchHighlightLayers(map)) {
+        map.once("idle", drawGeom);
+        return;
+      }
+      map.getSource("az-search-geom-src").setData({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: g, properties: { title: opt.title || "" } }]
+      });
+      try {
+        const b = new maplibregl.LngLatBounds();
+        const walkCoords = function (c) {
+          if (Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number") b.extend(c);
+          else if (Array.isArray(c)) c.forEach(walkCoords);
+        };
+        walkCoords(g.coordinates);
+        if (!b.isEmpty()) map.fitBounds(b, { padding: 52, maxZoom: 17.2, duration: 450 });
+      } catch (_) {}
+    };
+    drawGeom();
+  };
 
   function formatPhotonItem(feat, fallbackQuery) {
     const props = (feat && feat.properties) || {};
@@ -2980,6 +3207,9 @@ if (window.__azimuteGeoInitialized) {
 
     if (options.length === 1) {
       showDestinationOnMap(options[0].title, options[0].subtitle, options[0].lat, options[0].lng);
+      if (typeof window.azShowGeoSearchGeometry === "function") {
+        window.azShowGeoSearchGeometry(options[0]);
+      }
     } else {
       renderSearchOptions(options);
       enrichSearchOptionsWithRoadMatrix(options);
@@ -3012,9 +3242,10 @@ if (window.__azimuteGeoInitialized) {
     }
 
     lastOrientationTickMs = nowMs;
+    if (!headingUpMode && !isNavigationStarted) return;
     const prevRaw = rawCompassHeading;
     rawCompassHeading = pushSmoothedCompass(incomingHeading);
-    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 6) {
       refreshStabilizedHeading(false);
     }
   }
@@ -3951,10 +4182,17 @@ if (window.__azimuteGeoInitialized) {
       map.jumpTo({ center: [longitude, latitude], zoom: 17 });
       if (headingUpMode) applyMapHeadingUp(stableHeading, true);
     } else if (followGps && Date.now() >= userTouchPauseUntil) {
+      const navPadTop = isNavigationStarted
+        ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
+        : 0;
       map.easeTo({
         center: [longitude, latitude],
-        pitch: isNavigationStarted ? 52 : map.getPitch(),
+        zoom: isNavigationStarted ? Math.max(map.getZoom ? map.getZoom() : 18.2, 17.8) : map.getZoom(),
+        bearing: isNavigationStarted ? stableHeading : map.getBearing(),
+        pitch: isNavigationStarted ? 62 : map.getPitch(),
+        padding: { top: navPadTop, bottom: isNavigationStarted ? 20 : 0, left: 0, right: 0 },
         duration: 680,
+        essential: isNavigationStarted,
         easing: (t) => 1 - Math.pow(1 - t, 2)
       });
     }
@@ -7516,19 +7754,36 @@ if (document.readyState === "loading") {
   function renderBloodhoundLinesOnMaps(features) {
     const gj = { type: "FeatureCollection", features: features || [] };
     tac.maps.forEach(function (m) {
-      if (!canDrawOnMap(m)) return;
+      if (!canDrawOnMap(m)) {
+        if (m && typeof m.once === "function" && features && features.length > 0) {
+          m.once("idle", function () { renderBloodhoundLinesOnMaps(features); });
+        }
+        return;
+      }
       if (m.getSource("az-bloodhound-src")) {
         m.getSource("az-bloodhound-src").setData(gj);
       } else if (features && features.length > 0) {
         m.addSource("az-bloodhound-src", { type: "geojson", data: gj });
         m.addLayer({
+          id: "az-bloodhound-outline",
+          type: "line",
+          source: "az-bloodhound-src",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": "#010101",
+            "line-width": 9.5,
+            "line-opacity": 0.95
+          }
+        });
+        m.addLayer({
           id: "az-bloodhound-line",
           type: "line",
           source: "az-bloodhound-src",
+          layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": ["coalesce", ["get", "color"], "#F97316"],
-            "line-width": 4.2,
-            "line-dasharray": [2, 1.5]
+            "line-color": ["coalesce", ["get", "color"], "#C5A869"],
+            "line-width": 5.5,
+            "line-opacity": 1
           }
         });
       }
@@ -7551,6 +7806,14 @@ if (document.readyState === "loading") {
       const db = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
       const azStr = String(Math.round(db.bearing)).padStart(3, "0") + "°";
       const distStr = formatDistance(db.dist);
+      const modeTag = t._groundModeKey === "foot" ? "A PE" : t._groundModeKey === "driving" ? "CARRO" : "";
+      const statsText = t._groundNeedMode
+        ? `AZ ${azStr} • SELECIONE A PE OU CARRO`
+        : (Number.isFinite(t._groundDistM) && t._groundDistM > 0)
+          ? `AZ ${azStr} • Terra (${modeTag}): ${formatDistance(t._groundDistM)} (reta: ${distStr})`
+          : (t._groundFallback
+              ? `AZ ${azStr} • ROTA TERRESTRE INDISPONIVEL - VERIFICAR REDE`
+              : `AZ ${azStr} • Calculando rota por terra...`);
       const col = t.color || "#F97316";
       const safeName = String(t.label || "ALVO").replace(/</g, "&lt;");
       return `<div class="az-k9-item">
@@ -7558,7 +7821,7 @@ if (document.readyState === "loading") {
           <span class="az-k9-swatch" style="background:${col};"></span>
           <div class="az-k9-meta">
             <span class="az-k9-name">${safeName}</span>
-            <span class="az-k9-stats">AZ ${azStr} • ${distStr}</span>
+            <span class="az-k9-stats">${statsText}</span>
           </div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
@@ -7603,6 +7866,101 @@ if (document.readyState === "loading") {
         removeBloodhoundTargetById(b.getAttribute("data-k9-del"));
       });
     });
+  }
+
+  window.azimuteRefreshK9Routes = function () {
+    if (Array.isArray(tac.bloodhoundList)) {
+      tac.bloodhoundList.forEach(function (t) {
+        t._groundRouteLastAt = 0;
+        t._groundCoords = null;
+        t._groundDistM = null;
+        t._groundFallback = false;
+      });
+      updateBloodhoundVector();
+      renderK9PopoverList();
+    }
+  };
+
+  async function resolveBloodhoundGroundRoute(t, oLat, oLng) {
+    if (!t || !Number.isFinite(t.lat) || !Number.isFinite(t.lng)) return;
+    let travelMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null);
+    if (!travelMode) {
+      const quickDist = calcDistAndBearing(oLat, oLng, t.lat, t.lng).dist;
+      travelMode = quickDist <= 500 ? "pe" : "carro";
+      if (typeof window.azimuteSetTravelMode === "function") {
+        window.azimuteSetTravelMode(travelMode);
+      }
+    }
+    t._groundNeedMode = false;
+
+    const { dist } = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
+    if (dist < 4) {
+      t._groundCoords = [[oLng, oLat], [t.lng, t.lat]];
+      t._groundDistM = dist;
+      t._groundFallback = false;
+      return;
+    }
+
+    const now = Date.now();
+    const movedM = t._groundRouteLastPos
+      ? calcDistAndBearing(t._groundRouteLastPos[0], t._groundRouteLastPos[1], oLat, oLng).dist
+      : Infinity;
+    const targetMoved = t._groundTargetLastPos
+      ? (Math.abs(t._groundTargetLastPos[0] - t.lat) > 0.00008 || Math.abs(t._groundTargetLastPos[1] - t.lng) > 0.00008)
+      : true;
+    const preferFoot = travelMode === "pe";
+    const modeKey = preferFoot ? "foot" : "driving";
+
+    if (t._groundRoutePending) return;
+    if (!targetMoved && movedM < 12 && t._groundModeKey === modeKey && (now - (t._groundRouteLastAt || 0)) < 5000) {
+      return;
+    }
+
+    t._groundRoutePending = true;
+    t._groundRouteLastAt = now;
+    t._groundRouteLastPos = [oLat, oLng];
+    t._groundTargetLastPos = [t.lat, t.lng];
+    t._groundModeKey = modeKey;
+
+    const urls = preferFoot
+      ? [
+          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`,
+          `https://router.project-osrm.org/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`
+        ]
+      : [
+          `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`,
+          `https://routing.openstreetmap.de/routed-car/route/v1/driving/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`
+        ];
+
+    let resolved = false;
+    for (const url of urls) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && Array.isArray(data.routes) && data.routes.length && data.routes[0].geometry && Array.isArray(data.routes[0].geometry.coordinates)) {
+          t._groundCoords = data.routes[0].geometry.coordinates;
+          t._groundDistM = Number(data.routes[0].distance) || dist;
+          t._groundFallback = false;
+          resolved = true;
+          break;
+        }
+      } catch (_) {}
+    }
+
+    if (!resolved) {
+      t._groundCoords = null;
+      t._groundDistM = null;
+      t._groundFallback = true;
+      const stEl = document.getElementById("azGeoStatus");
+      if (stEl) stEl.textContent = "ROTA TERRESTRE INDISPONIVEL - VERIFICAR REDE";
+    }
+    t._groundRoutePending = false;
+    updateBloodhoundVector(true);
+    renderK9PopoverList();
   }
 
   function updateBloodhoundVector() {
@@ -7653,17 +8011,25 @@ if (document.readyState === "loading") {
         }
       }
       if (!t.color) t.color = "#F97316";
-      features.push({
-        type: "Feature",
-        geometry: {
-          type: "LineString",
-          coordinates: [[oLng, oLat], [t.lng, t.lat]]
-        },
-        properties: {
-          id: t.id,
-          color: resolveSmartDisplayColor(t.color, "line")
-        }
-      });
+
+      if (!arguments[0]) {
+        resolveBloodhoundGroundRoute(t, oLat, oLng);
+      }
+
+      if (Array.isArray(t._groundCoords) && t._groundCoords.length >= 2 && !t._groundFallback && !t._groundNeedMode) {
+        features.push({
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: t._groundCoords
+          },
+          properties: {
+            id: t.id,
+            color: resolveSmartDisplayColor(t.color, "line"),
+            isGroundRoute: true
+          }
+        });
+      }
     });
 
     tac.bloodhoundTarget = tac.bloodhoundList[tac.bloodhoundList.length - 1];
@@ -8770,6 +9136,10 @@ if (document.readyState === "loading") {
     }
     if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.some(function (t) { return t.id === pinId; })) {
       removeBloodhoundTargetById(pinId);
+    }
+    const activeDest = typeof window.azimuteGetActiveRouteDest === "function" ? window.azimuteGetActiveRouteDest() : null;
+    if (activeDest && removedPin && Math.abs(activeDest.lat - removedPin.lat) < 0.0003 && Math.abs(activeDest.lng - removedPin.lng) < 0.0003) {
+      if (typeof window.azimuteClearDestinationAndRoute === "function") window.azimuteClearDestinationAndRoute();
     }
     savePinsToStorage();
     if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();
