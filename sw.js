@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v4.7';
+const CACHE_NAME = 'azimute-app-shell-v4.8';
 const ASSETS = [
   './',
   './index.html',

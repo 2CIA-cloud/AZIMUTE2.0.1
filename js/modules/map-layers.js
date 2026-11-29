@@ -2118,7 +2118,47 @@ if (window.__azimuteGeoInitialized) {
     });
   }
 
+  window.azimuteSetCameraFocus = function (target) {
+    const next = (target === "operator" || target === "drone") ? target : "none";
+    tac.cameraFocusTarget = next;
+    if (next === "operator") {
+      setFollowState(true);
+      tac.droneFollowCamera = false;
+    } else if (next === "drone") {
+      setFollowState(false);
+      tac.droneFollowCamera = true;
+    } else {
+      setFollowState(false);
+      tac.droneFollowCamera = false;
+    }
+    const opFab = document.getElementById("azGeoCenterFab");
+    const drFab = document.getElementById("azDroneCenterFab");
+    if (opFab) opFab.classList.toggle("is-active", next === "operator");
+    if (drFab) drFab.classList.toggle("is-active", next === "drone");
+  };
+
+  function getActiveRouteBearing(curLat, curLng) {
+    if (!Array.isArray(activeRouteCoords) || activeRouteCoords.length < 2) return stableHeading;
+    let bestIdx = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < activeRouteCoords.length; i++) {
+      const d = calcDistanceKm(curLat, curLng, activeRouteCoords[i][0], activeRouteCoords[i][1]);
+      if (d < bestD) { bestD = d; bestIdx = i; }
+    }
+    let lookIdx = Math.min(bestIdx + 1, activeRouteCoords.length - 1);
+    while (lookIdx < activeRouteCoords.length - 1 && calcDistanceKm(curLat, curLng, activeRouteCoords[lookIdx][0], activeRouteCoords[lookIdx][1]) < 0.025) {
+      lookIdx++;
+    }
+    const tgt = activeRouteCoords[lookIdx];
+    const y = Math.sin(((tgt[1] - curLng) * Math.PI) / 180) * Math.cos((tgt[0] * Math.PI) / 180);
+    const x = Math.cos((curLat * Math.PI) / 180) * Math.sin((tgt[0] * Math.PI) / 180) -
+              Math.sin((curLat * Math.PI) / 180) * Math.cos((tgt[0] * Math.PI) / 180) * Math.cos(((tgt[1] - curLng) * Math.PI) / 180);
+    const brng = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    return Number.isFinite(brng) ? brng : stableHeading;
+  }
+
   function triggerCenterOnMyPosition() {
+    window.azimuteSetCameraFocus("operator");
     clearCityHighlight();
     try { requestCompassPermissionIfNeeded(); } catch (_) {}
     userTouchPauseUntil = 0;
@@ -2135,13 +2175,15 @@ if (window.__azimuteGeoInitialized) {
       const navPadTop = isNavigationStarted
         ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
         : 0;
+      const navBearing = isNavigationStarted ? getActiveRouteBearing(lastPos[0], lastPos[1]) : 0;
       map.easeTo({
         center: [lastPos[1], lastPos[0]],
-        zoom: isNavigationStarted ? 18.2 : 17.5,
-        bearing: stableHeading,
-        pitch: isNavigationStarted ? 62 : map.getPitch(),
+        zoom: 17.5,
+        bearing: isNavigationStarted ? navBearing : 0,
+        pitch: isNavigationStarted ? 60 : map.getPitch(),
         padding: { top: navPadTop, bottom: isNavigationStarted ? 20 : 0, left: 0, right: 0 },
-        duration: 400
+        duration: 500,
+        essential: true
       });
       statusEl.textContent = "Centralizado na sua posicao";
     } else if ("geolocation" in navigator) {
@@ -2201,7 +2243,8 @@ if (window.__azimuteGeoInitialized) {
     const k9Modes = document.getElementById("azK9Modes");
     if (k9Modes) {
       k9Modes.querySelectorAll("button[data-k9-mode]").forEach((b) => {
-        const match = b.getAttribute("data-k9-mode") === mode || (mode === "moto" && b.getAttribute("data-k9-mode") === "carro");
+        const km = b.getAttribute("data-k9-mode");
+        const match = (tac.k9VectorMode && km === "vetor") || (!tac.k9VectorMode && (km === mode || (mode === "moto" && km === "carro")));
         b.style.borderColor = match ? "#C5A869" : "";
         b.style.color = match ? "#C5A869" : "";
         b.style.background = match ? "#161616" : "";
@@ -2242,7 +2285,15 @@ if (window.__azimuteGeoInitialized) {
   if (k9ModesWrap) {
     k9ModesWrap.querySelectorAll("button[data-k9-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        window.azimuteSetTravelMode(btn.getAttribute("data-k9-mode"));
+        const mVal = btn.getAttribute("data-k9-mode");
+        if (mVal === "vetor") {
+          tac.k9VectorMode = true;
+          if (!currentTravelMode) currentTravelMode = "pe";
+          window.azimuteSetTravelMode(currentTravelMode);
+        } else {
+          tac.k9VectorMode = false;
+          window.azimuteSetTravelMode(mVal);
+        }
       });
     });
   }
@@ -2278,18 +2329,20 @@ if (window.__azimuteGeoInitialized) {
       destMarker.togglePopup();
     }
 
+    window.azimuteSetCameraFocus("operator");
     const camLatLng = lastPos || activeRouteCoords[0];
     if (camLatLng) {
       const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
+      const navBearing = getActiveRouteBearing(camLatLng[0], camLatLng[1]);
       const reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       map.stop();
-      map.flyTo({
+      map.easeTo({
         center: [camLatLng[1], camLatLng[0]],
-        zoom: 18.2,
-        pitch: 58,
-        bearing: stableHeading,
+        zoom: 17.5,
+        pitch: 60,
+        bearing: navBearing,
         padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
-        duration: reducedMotion ? 0 : 550,
+        duration: reducedMotion ? 0 : 500,
         essential: true
       });
     }
@@ -2820,7 +2873,7 @@ if (window.__azimuteGeoInitialized) {
   }
 
   map.on("dragstart", () => {
-    if (followGps) setFollowState(false);
+    window.azimuteSetCameraFocus("none");
     if (isNavigationStarted && recenterNavBtn) {
       recenterNavBtn.style.display = "inline-flex";
     }
@@ -4254,17 +4307,18 @@ if (window.__azimuteGeoInitialized) {
       map.resize();
       map.jumpTo({ center: [longitude, latitude], zoom: 17 });
       if (headingUpMode) applyMapHeadingUp(stableHeading, true);
-    } else if (followGps && Date.now() >= userTouchPauseUntil) {
+    } else if ((followGps || tac.cameraFocusTarget === "operator") && tac.cameraFocusTarget !== "drone" && Date.now() >= userTouchPauseUntil) {
       const navPadTop = isNavigationStarted
         ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
         : 0;
+      const navBearing = isNavigationStarted ? getActiveRouteBearing(latitude, longitude) : map.getBearing();
       map.easeTo({
         center: [longitude, latitude],
-        zoom: isNavigationStarted ? Math.max(map.getZoom ? map.getZoom() : 18.2, 17.8) : map.getZoom(),
-        bearing: isNavigationStarted ? stableHeading : map.getBearing(),
-        pitch: isNavigationStarted ? 62 : map.getPitch(),
+        zoom: isNavigationStarted ? 17.5 : map.getZoom(),
+        bearing: navBearing,
+        pitch: isNavigationStarted ? 60 : map.getPitch(),
         padding: { top: navPadTop, bottom: isNavigationStarted ? 20 : 0, left: 0, right: 0 },
-        duration: 680,
+        duration: 500,
         essential: isNavigationStarted,
         easing: (t) => 1 - Math.pow(1 - t, 2)
       });
@@ -7967,10 +8021,11 @@ if (document.readyState === "loading") {
     t._groundNeedMode = false;
 
     const { dist } = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
-    if (dist < 4) {
+    if (tac.k9VectorMode || dist < 4) {
       t._groundCoords = [[oLng, oLat], [t.lng, t.lat]];
       t._groundDistM = dist;
       t._groundFallback = false;
+      t._groundModeKey = tac.k9VectorMode ? "vetor" : "foot";
       return;
     }
 

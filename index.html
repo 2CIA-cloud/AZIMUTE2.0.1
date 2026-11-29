@@ -649,6 +649,7 @@
           <span style="font-size:10px;font-weight:700;color:#C5A869;letter-spacing:0.4px;margin-right:2px;">MODAL:</span>
           <button type="button" class="az-k9-mini-btn" data-k9-mode="pe" style="flex:1;">A PÉ</button>
           <button type="button" class="az-k9-mini-btn" data-k9-mode="carro" style="flex:1;">CARRO</button>
+          <button type="button" class="az-k9-mini-btn" data-k9-mode="vetor" style="flex:1;">VETOR</button>
         </div>
         <div style="display:flex;gap:4px;padding:0 2px;">
           <button type="button" id="azK9MyPegadasBtn" class="az-k9-mini-btn" style="flex:1;">MINHAS PEGADAS (2KM)</button>
@@ -9731,6 +9732,10 @@
   <button type="button" id="azCommsLeaveBtn" class="az-atak-tool-btn is-danger" style="width:100%;height:28px;">SAIR DA SALA DE COMUNICAÇÃO</button>
 </div>
 
+<div id="azSidebarToolTipCard" role="tooltip" style="display:none;position:fixed;z-index:100200;background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;max-width:min(300px,calc(100vw - 24px));color:#E0E0E0;font-size:11.5px;line-height:1.4;pointer-events:auto;">
+  <div id="azSidebarToolTipTitle" style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:4px;"></div>
+  <div id="azSidebarToolTipDesc" style="color:#E0E0E0;"></div>
+</div>
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>

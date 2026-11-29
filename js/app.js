@@ -3323,6 +3323,7 @@
             if (viewId === 'unidades') viewId = 'regioes';
             azimuteCurrentViewId = viewId;
 if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
+            if (typeof window.azimuteCloseSidebarTooltip === 'function') window.azimuteCloseSidebarTooltip();
             if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();
             if (viewId === 'rpas' && typeof window.renderRpasFleetSelector !== 'function' && typeof window.azimuteLoadDronesModule === 'function') { window.azimuteLoadDronesModule().then(function(){ if (typeof window.renderRpasFleetSelector === 'function') window.renderRpasFleetSelector(); }); }
             // No Modo GRID (e geral), exibe os blocos superiores de Telemetria, Orientação e Copiar QTH (#gridModeTacticalCockpit) SOMENTE na Tela Início ('home')
@@ -4497,3 +4498,125 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
             showView('home');
         };
 (function(){ if (window.lucide && typeof window.lucide.createIcons === 'function' && !window.lucide._azCoalesced) { const _orig = window.lucide.createIcons.bind(window.lucide); let _raf = 0; window.lucide.createIcons = function(opts){ if (opts && opts.root) return _orig(opts); if (_raf) return; _raf = requestAnimationFrame(function(){ _raf = 0; _orig(); }); }; window.lucide._azCoalesced = true; } })();
+
+
+(function initHamburgerLongPressTooltips() {
+  const TOOL_HELP = {
+    "btnTogglePcSidebar": ["RECOLHER / EXPANDIR MENU", "Alterna a barra lateral entre modo compacto e completo."],
+    "btnClosePcSidebarFull": ["FECHAR MENU", "Oculta a barra lateral para liberar toda a area da tela."],
+    "pcsb-btn-home": ["INICIO", "Exibe painel rapido, unidade/Cia atual por GPS e apoio mais proximo."],
+    "pcsb-btn-regioes": ["UNIDADES", "Lista batalhoes, companhias e unidades especializadas com enderecos e telefones."],
+    "pcsb-sub-rpm1": ["1a RPM (CAPITAL)", "Batalhoes e companhias de Belo Horizonte com setores e contatos."],
+    "pcsb-sub-rpm2": ["2a RPM (RMBH)", "Unidades da Regiao Metropolitana, incluindo 18o BPM, Betim e Contagem."],
+    "pcsb-sub-especializadas": ["ESPECIALIZADAS", "Unidades de recobrimento e apoio especializado com enderecos e rotas."],
+    "pcsb-btn-saude": ["APH / SAUDE", "Protocolos de atendimento pre-hospitalar, hospitais de referencia e metronomo RCP."],
+    "pcsb-btn-rpas": ["DRONES / RPAS", "Painel da aeronave, checklist pre-voo, meteorologia e limites de espaco aereo."],
+    "pcsb-btn-atalhos": ["FUNCOES", "Acesso rapido a ferramentas auxiliares, bloco de notas e links uteis."],
+    "pcsb-btn-gps": ["MAPA E NAVEGACAO", "Mapa interativo com rotas A PE/CARRO, Cao de Caca (Bloodhound) e Drone Recon."],
+    "pcsb-btn-estadios": ["ESTADIOS E ARENAS", "Setores, portoes, acessos e orientacoes de grandes eventos em Mineirao, Arena MRV e Independencia."],
+    "pcsb-btn-configuracoes": ["AJUSTES", "Configura visualizacao, alertas de voz, preferencias de interface e cache local."]
+  };
+
+  function getCard() { return document.getElementById("azSidebarToolTipCard"); }
+  window.azimuteCloseSidebarTooltip = function () {
+    const c = getCard();
+    if (c) c.style.display = "none";
+  };
+
+  function resolveHelp(el) {
+    if (!el) return null;
+    if (el.dataset && el.dataset.toolHelp) {
+      return [el.getAttribute("data-tool-title") || el.textContent.trim(), el.dataset.toolHelp];
+    }
+    if (el.id && TOOL_HELP[el.id]) return TOOL_HELP[el.id];
+    const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+    if (/BPM|Cia|BPTran|BPRTRAN/i.test(txt)) {
+      return [txt.replace(/^•\s*/, ""), "Abre a ficha da unidade com endereco, sede e dados cadastrais."];
+    }
+    if (/Codigos Q|Alfabeto/i.test(el.getAttribute("title") || "")) {
+      return ["CODIGOS Q & ALFABETO FONETICO", "Tabela rapida de consulta de codigos Q e soletracao fonetica."];
+    }
+    return null;
+  }
+
+  function showTooltipFor(el, clientX, clientY) {
+    const info = resolveHelp(el);
+    const card = getCard();
+    if (!info || !card) return false;
+    const tEl = document.getElementById("azSidebarToolTipTitle");
+    const dEl = document.getElementById("azSidebarToolTipDesc");
+    if (tEl) tEl.textContent = info[0];
+    if (dEl) dEl.textContent = info[1];
+    card.style.display = "block";
+    const rect = el.getBoundingClientRect();
+    const cw = card.offsetWidth || 260;
+    const ch = card.offsetHeight || 80;
+    let left = Math.min(window.innerWidth - cw - 12, Math.max(12, (clientX || rect.right + 8)));
+    if (left + cw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - cw - 12);
+    let top = Math.min(window.innerHeight - ch - 12, Math.max(12, (clientY || rect.top) - 10));
+    card.style.left = left + "px";
+    card.style.top = top + "px";
+    return true;
+  }
+
+  function bind() {
+    const sb = document.getElementById("pcSidebar");
+    if (!sb || sb._azLongPressBound) return;
+    sb._azLongPressBound = true;
+    let pressTimer = 0;
+    let longPressedEl = null;
+
+    sb.addEventListener("pointerdown", function (ev) {
+      const btn = ev.target && ev.target.closest("button");
+      if (!btn || !resolveHelp(btn)) return;
+      clearTimeout(pressTimer);
+      longPressedEl = null;
+      const cx = ev.clientX, cy = ev.clientY;
+      pressTimer = setTimeout(function () {
+        if (showTooltipFor(btn, cx, cy)) {
+          longPressedEl = btn;
+        }
+      }, 450);
+    }, true);
+
+    ["pointerup", "pointercancel", "pointermove"].forEach(function (evName) {
+      sb.addEventListener(evName, function (ev) {
+        if (evName === "pointermove" && ev.movementX === 0 && ev.movementY === 0) return;
+        clearTimeout(pressTimer);
+      }, true);
+    });
+
+    sb.addEventListener("click", function (ev) {
+      const btn = ev.target && ev.target.closest("button");
+      if (longPressedEl && btn === longPressedEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        longPressedEl = null;
+        return false;
+      }
+    }, true);
+
+    sb.addEventListener("contextmenu", function (ev) {
+      const btn = ev.target && ev.target.closest("button");
+      if (btn && resolveHelp(btn)) {
+        ev.preventDefault();
+        showTooltipFor(btn, ev.clientX, ev.clientY);
+      }
+    });
+
+    document.addEventListener("pointerdown", function (ev) {
+      const card = getCard();
+      if (!card || card.style.display === "none") return;
+      if (!longPressedEl) {
+        window.azimuteCloseSidebarTooltip();
+      }
+    }, true);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bind);
+  } else {
+    bind();
+  }
+})();

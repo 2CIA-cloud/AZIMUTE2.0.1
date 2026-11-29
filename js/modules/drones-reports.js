@@ -5014,10 +5014,12 @@
             curP = curP + (state.targetPitch - curP) * Math.min(1, dt * 1.8);
           }
 
-          if (state.manualZoom || Date.now() <= state.manualZoomUntil) {
-            if (typeof m.setCenter === "function") m.setCenter([nextLng, nextLat]);
-          } else if (typeof m.jumpTo === "function") {
-            m.jumpTo({ center: [nextLng, nextLat], zoom: curZ, pitch: curP });
+          if (tac.cameraFocusTarget !== "operator" && tac.cameraFocusTarget !== "none") {
+            if (state.manualZoom || Date.now() <= state.manualZoomUntil || tac.cameraFocusTarget === "drone") {
+              if (typeof m.setCenter === "function") m.setCenter([nextLng, nextLat]);
+            } else if (typeof m.jumpTo === "function") {
+              m.jumpTo({ center: [nextLng, nextLat], zoom: curZ, pitch: curP });
+            }
           }
         }
         tac.reconRaf = requestAnimationFrame(tickRecon);
@@ -5788,12 +5790,15 @@
     const m = getActiveMap();
     const pos = tac._droneCraftPos || (m && typeof m.getCenter === "function" ? m.getCenter() : null);
     if (!m || !pos || typeof m.easeTo !== "function") return;
-    tac.droneFollowCamera = true;
-    const dFab = document.getElementById("azDroneCenterFab");
-    if (dFab) dFab.classList.add("is-active");
+    if (typeof window.azimuteSetCameraFocus === "function") {
+      window.azimuteSetCameraFocus("drone");
+    } else {
+      tac.cameraFocusTarget = "drone";
+      tac.droneFollowCamera = true;
+    }
     m.easeTo({
       center: [pos.lng, pos.lat],
-      zoom: Math.max(typeof m.getZoom === "function" ? m.getZoom() : 17, 17),
+      zoom: typeof m.getZoom === "function" ? m.getZoom() : 17,
       duration: 380,
       essential: true
     });
@@ -5811,9 +5816,12 @@
     if (m && typeof m.on === "function" && !m._azDroneDragReleaseBound) {
       m._azDroneDragReleaseBound = true;
       m.on("dragstart", function () {
-        tac.droneFollowCamera = false;
-        const btn = document.getElementById("azDroneCenterFab");
-        if (btn) btn.classList.remove("is-active");
+        if (typeof window.azimuteSetCameraFocus === "function") {
+          window.azimuteSetCameraFocus("none");
+        } else {
+          tac.cameraFocusTarget = "none";
+          tac.droneFollowCamera = false;
+        }
       });
     }
   })();
