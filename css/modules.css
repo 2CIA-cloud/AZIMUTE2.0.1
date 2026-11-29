@@ -219,6 +219,7 @@
     #azGeoMap,
     #azGeoMap .maplibregl-canvas-container,
     #azGeoMap .maplibregl-canvas {
+      touch-action: none !important;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;

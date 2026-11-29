@@ -748,6 +748,21 @@
             const acc = Math.round(pos.coords.accuracy || 10);
             const alt = pos.coords.altitude !== null && pos.coords.altitude !== undefined ? Math.round(pos.coords.altitude) : null;
 
+            azimuteLastGeoLat = lat;
+            azimuteLastGeoLon = lon;
+            window.azimuteCurrentGps = {
+                lat: lat,
+                lng: lon,
+                accuracy: pos.coords.accuracy,
+                altitude: pos.coords.altitude,
+                speed: pos.coords.speed,
+                heading: pos.coords.heading,
+                ts: Date.now()
+            };
+            if (typeof window.azimuteOnMainGpsFix === 'function') {
+                try { window.azimuteOnMainGpsFix(pos.coords); } catch (_) {}
+            }
+
             setGpsOnlineState(navigator.onLine, navigator.onLine ? 'GPS' : 'GPS Offline (Satélite Ativo)', acc);
             const accEl = document.getElementById('hudGpsAccuracy');
             if (accEl) accEl.textContent = 'Precisão: ±' + acc + 'm';

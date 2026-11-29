@@ -1499,9 +1499,9 @@
     box-shadow: none;
   }
   body.az-perf-noblur #azGeoCenterFab.is-heading-up {
-    background-color: #0D0D0D !important;
-    color: #C5A869 !important;
-    border: 1.5px solid #C5A869 !important;
+    background-color: rgba(37, 99, 235, 0.94) !important;
+    color: #FFFFFF !important;
+    border: 1.5px solid #93C5FD !important;
     box-shadow: none;
   }
 

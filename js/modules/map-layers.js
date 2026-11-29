@@ -52,21 +52,36 @@ if (window.__azimuteGeoInitialized) {
     st.textContent = `
       .az-smooth-marker {
         position: relative;
-        width: 34px;
-        height: 34px;
+        width: 44px;
+        height: 44px;
         display: flex;
         align-items: center;
         justify-content: center;
         pointer-events: none;
+        z-index: 620;
       }
       .az-smooth-pulse {
         position: absolute;
-        width: 28px;
-        height: 28px;
+        left: 50%;
+        top: 50%;
+        width: 36px;
+        height: 36px;
+        margin-left: -18px;
+        margin-top: -18px;
         border-radius: 50%;
-        background: rgba(197, 168, 105, 0.28);
-        border: 1px solid rgba(197, 168, 105, 0.6);
-        animation: azMarkerRipple 2.2s ease-out infinite;
+        background: rgba(59, 130, 246, 0.28);
+        border: 2px solid rgba(59, 130, 246, 0.85);
+        box-sizing: border-box;
+        pointer-events: none;
+        z-index: 1;
+        will-change: transform, opacity;
+        animation: azMarkerRipple 1.8s ease-out infinite;
+      }
+      .az-smooth-pulse.is-r2 {
+        animation-delay: 0.9s;
+      }
+      .az-smooth-marker.is-ping-burst .az-smooth-pulse {
+        animation-duration: 0.75s;
       }
       .az-smooth-svg {
         position: relative;
@@ -75,8 +90,8 @@ if (window.__azimuteGeoInitialized) {
         filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92));
       }
       @keyframes azMarkerRipple {
-        0% { transform: scale(0.75); opacity: 0.85; }
-        100% { transform: scale(1.75); opacity: 0; }
+        0% { transform: scale(0.8); opacity: 0.95; }
+        100% { transform: scale(2.35); opacity: 0; }
       }
     `;
     document.head.appendChild(st);
@@ -421,10 +436,13 @@ if (window.__azimuteGeoInitialized) {
   let gpsArrowSvg = null;
   let gpsArrowPoly = null;
   let gpsPulseEl = null;
+  let gpsPulseEl2 = null;
   let destMarker = null;
   let pinMarkers = [];
   let followGps = true;
-  let headingUpMode = false;
+  let preferHeadingUp = localStorage.getItem("az_geo_heading_up") !== "0";
+  let headingUpMode = preferHeadingUp;
+  let hasCompassReading = false;
   let firstGpsFix = true;
   let localPoints = [];
 
@@ -820,15 +838,22 @@ if (window.__azimuteGeoInitialized) {
     if (!forceInstant && diffFromLast < 14) return;
 
     lastMapBearingApplied = clean;
+    const camTgt = getTacState().cameraFocusTarget;
+    const shouldKeepOpCenter = (followGps || camTgt === "operator") && camTgt !== "drone" && lastPos && Date.now() >= userTouchPauseUntil;
     if (forceInstant) {
       map.stop();
-      map.setBearing(clean);
+      map.setBearing(clean, { azInternalRotate: true });
     } else {
-      map.easeTo({
+      const easeRot = {
         bearing: clean,
-        duration: 450,
+        duration: 420,
+        essential: true,
         easing: (t) => 1 - Math.pow(1 - t, 3)
-      });
+      };
+      if (shouldKeepOpCenter) {
+        easeRot.center = [lastPos[1], lastPos[0]];
+      }
+      map.easeTo(easeRot, { azInternalRotate: true });
     }
     if (northBadge) {
       northBadge.style.transform = `rotate(${-clean}deg)`;
@@ -836,7 +861,7 @@ if (window.__azimuteGeoInitialized) {
   }
 
   function isMovingCourseActive() {
-    const recentlyMoved = Date.now() - lastMoveTimestamp < 7000 && computedGpsCourse !== null;
+    const recentlyMoved = Date.now() - lastMoveTimestamp < 2500 && computedGpsCourse !== null;
     const hasSpeed =
       lastSpeed >= 1.2 &&
       (computedGpsCourse !== null || (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading)));
@@ -864,7 +889,7 @@ if (window.__azimuteGeoInitialized) {
     const moving = isMovingCourseActive();
     const target = getTargetHeading();
     const diff = shortestAngleDiff(stableHeading, target);
-    const deadzone = moving ? 3 : 18;
+    const deadzone = moving ? 3 : 4;
 
     if (forceSnap || Math.abs(diff) >= deadzone) {
       const factor = forceSnap ? 1 : moving ? 0.55 : 0.4;
@@ -911,6 +936,27 @@ if (window.__azimuteGeoInitialized) {
     `;
   }
 
+  function applyPulseVisualColor(hex) {
+    const col = hex || arrowColor || "#3B82F6";
+    const bgCol = col.startsWith("#") && col.length === 7 ? col + "44" : "rgba(59, 130, 246, 0.28)";
+    [gpsPulseEl, gpsPulseEl2].forEach((el) => {
+      if (!el) return;
+      el.style.borderColor = col;
+      el.style.background = bgCol;
+    });
+  }
+
+  function triggerSmoothMarkerPulse() {
+    if (!gpsArrowEl) return;
+    gpsArrowEl.classList.remove("is-ping-burst");
+    void gpsArrowEl.offsetWidth;
+    gpsArrowEl.classList.add("is-ping-burst");
+    setTimeout(() => {
+      if (gpsArrowEl) gpsArrowEl.classList.remove("is-ping-burst");
+    }, 1500);
+  }
+  window._azTriggerMarkerPulse = triggerSmoothMarkerPulse;
+
   function createFluidGpsMarker(lng, lat) {
     gpsArrowEl = document.createElement("div");
     gpsArrowEl.className = "az-smooth-marker";
@@ -919,14 +965,17 @@ if (window.__azimuteGeoInitialized) {
     gpsArrowEl.title = "Toque para mudar seu status";
     gpsArrowEl.innerHTML = `
       <div class="az-smooth-pulse"></div>
+      <div class="az-smooth-pulse is-r2"></div>
       <svg class="az-smooth-svg" width="30" height="30" viewBox="0 0 32 32">
         <polygon points="16,2 27,28 16,22 5,28" fill="${arrowColor}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>
       </svg>
       <div class="az-self-status-badge" id="azSelfStatusMapBadge" style="display:none;"></div>
     `;
     gpsPulseEl = gpsArrowEl.querySelector(".az-smooth-pulse");
+    gpsPulseEl2 = gpsArrowEl.querySelector(".az-smooth-pulse.is-r2");
     gpsArrowSvg = gpsArrowEl.querySelector(".az-smooth-svg");
     gpsArrowPoly = gpsArrowEl.querySelector("polygon");
+    applyPulseVisualColor(arrowColor);
 
     gpsArrowEl.addEventListener("click", function (ev) {
       ev.stopPropagation();
@@ -957,19 +1006,21 @@ if (window.__azimuteGeoInitialized) {
     try { localStorage.setItem("az_geo_arrow_color", hex); } catch (_) {}
     if (gpsArrowPoly) gpsArrowPoly.setAttribute("fill", hex);
     if (radarArrowSvg) radarArrowSvg.setAttribute("fill", hex);
-    if (gpsPulseEl) {
-      gpsPulseEl.style.borderColor = hex;
-      gpsPulseEl.style.background = hex + "38";
-    }
+    applyPulseVisualColor(hex);
   };
   (function syncInitialGroupColor() {
     const tacMap = { azul: "#3B82F6", verde: "#22C55E", laranja: "#F97316", ciano: "#06B6D4", roxo: "#C084FC", amarelo: "#EAB308", safira: "#6366F1", branco: "#F8FAFC" };
-    const cid = localStorage.getItem("az_tac_my_color");
-    if (cid && tacMap[cid]) {
+    const explicitArrow = localStorage.getItem("az_geo_arrow_color");
+    const cid = localStorage.getItem("az_tac_my_color") || (!explicitArrow ? "azul" : null);
+    if (!explicitArrow && cid && tacMap[cid]) {
+      window.azimuteApplyMyArrowColor(tacMap[cid]);
+    } else if (cid && localStorage.getItem("az_tac_my_color") && tacMap[cid]) {
       window.azimuteApplyMyArrowColor(tacMap[cid]);
     }
   })();
 
+  let _lastRenderedMarkerLat = null;
+  let _lastRenderedMarkerLng = null;
   function startFluidMarkerLoop() {
     if (animLoopRunning) return;
     animLoopRunning = true;
@@ -984,17 +1035,25 @@ if (window.__azimuteGeoInitialized) {
         const curLng = animStartPos[1] + (animTargetPos[1] - animStartPos[1]) * eased;
         animCurrentPos = [curLat, curLng];
 
-        gpsMarker.setLngLat([curLng, curLat]);
-        if (radarGpsMarker) {
-          radarGpsMarker.setLngLat([curLng, curLat]);
+        if (
+          _lastRenderedMarkerLat === null ||
+          Math.abs(_lastRenderedMarkerLat - curLat) > 1e-8 ||
+          Math.abs(_lastRenderedMarkerLng - curLng) > 1e-8
+        ) {
+          _lastRenderedMarkerLat = curLat;
+          _lastRenderedMarkerLng = curLng;
+          gpsMarker.setLngLat([curLng, curLat]);
+          if (radarGpsMarker) {
+            radarGpsMarker.setLngLat([curLng, curLat]);
+          }
         }
       }
 
       if (gpsArrowSvg) {
         const targetVisual = normalizeAngle(stableHeading - getMapBearing());
         const diff = shortestAngleDiff(animVisualAngle, targetVisual);
-        if (Math.abs(diff) > 0.8) {
-          animVisualAngle = normalizeAngle(animVisualAngle + diff * 0.18);
+        if (Math.abs(diff) > 0.5) {
+          animVisualAngle = normalizeAngle(animVisualAngle + diff * 0.22);
           gpsArrowSvg.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
         }
       }
@@ -1051,9 +1110,7 @@ if (window.__azimuteGeoInitialized) {
     if (gpsArrowPoly) {
       gpsArrowPoly.setAttribute("fill", arrowColor);
     }
-    if (gpsPulseEl) {
-      gpsPulseEl.style.borderColor = arrowColor;
-    }
+    applyPulseVisualColor(arrowColor);
     if (radarArrowSvg) {
       radarArrowSvg.setAttribute("fill", arrowColor);
     }
@@ -2102,13 +2159,25 @@ if (window.__azimuteGeoInitialized) {
       recBtn.classList.add("is-pinging");
       setTimeout(() => recBtn.classList.remove("is-pinging"), 1400);
       triggerOrbeSonarAnimation();
+      triggerSmoothMarkerPulse();
+      try { requestCompassPermissionIfNeeded(); } catch (_) {}
 
       compassSamples = [];
       handlingFreezeUntil = 0;
+      userTouchPauseUntil = 0;
       setHeadingLockState(false);
       refreshStabilizedHeading(true);
       syncFromMainAzimuteGps(true);
-      if (lastPos) {
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            handleIncomingGpsCoords(pos.coords, false);
+            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
+        );
+      } else if (lastPos) {
         fetchNearbyStreets(lastPos[0], lastPos[1], true);
       }
       if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
@@ -2185,20 +2254,22 @@ if (window.__azimuteGeoInitialized) {
   function setHeadingUpState(enabled, resetNorth) {
     headingUpMode = !!enabled;
     if (headingUpBtn) {
-      headingUpBtn.textContent = headingUpMode ? "Ativado" : "Desativado";
-      headingUpBtn.classList.toggle("active", headingUpMode);
-      headingUpBtn.classList.toggle("subtle", !headingUpMode);
+      const uiOn = preferHeadingUp;
+      headingUpBtn.textContent = uiOn ? "Ativado" : "Desativado";
+      headingUpBtn.classList.toggle("active", uiOn);
+      headingUpBtn.classList.toggle("subtle", !uiOn);
     }
     if (centerFab) {
       centerFab.classList.toggle("is-heading-up", headingUpMode);
     }
-    if (headingUpMode) {
+    if (headingUpMode && (hasCompassReading || isNavigationStarted || isMovingCourseActive())) {
       applyMapHeadingUp(stableHeading, true);
-    } else if (resetNorth === true) {
+    } else if (!headingUpMode && resetNorth === true) {
       applyMapHeadingUp(0, true);
     }
     updateDirectionalIcons(true);
   }
+  setHeadingUpState(headingUpMode, false);
 
   function clearCityHighlight() {
     if (!citiesWrap) return;
@@ -2350,7 +2421,7 @@ if (window.__azimuteGeoInitialized) {
       e.stopPropagation();
       isNavigationStarted = false;
       setHeadingUpState(false, true);
-      map.easeTo({ bearing: 0, pitch: 0, duration: 250 });
+      map.easeTo({ bearing: 0, pitch: 0, duration: 250, essential: true }, { azInternalRotate: true });
       statusEl.textContent = "Mapa alinhado ao Norte";
     });
   }
@@ -2361,14 +2432,19 @@ if (window.__azimuteGeoInitialized) {
   map.on("touchstart", () => { pauseAutoFollow(6000); document.body.classList.add("az-map-interacting"); });
   map.on("mousedown", () => pauseAutoFollow(6000));
   map.on("wheel", () => pauseAutoFollow(6000));
-  map.on("zoomstart", () => pauseAutoFollow(6000));
-  map.on("rotatestart", () => pauseAutoFollow(6000));
-  map.on("pitchstart", () => pauseAutoFollow(6000));
+  map.on("zoomstart", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(6000); });
+  map.on("rotatestart", (ev) => {
+    if (ev && ev.originalEvent) {
+      pauseAutoFollow(6000);
+      setHeadingUpState(false, false);
+    }
+  });
+  map.on("pitchstart", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(6000); });
   map.on("touchend", () => { pauseAutoFollow(4000); document.body.classList.remove("az-map-interacting"); });
   map.on("touchcancel", () => { document.body.classList.remove("az-map-interacting"); });
-  map.on("zoomend", () => pauseAutoFollow(4000));
-  map.on("pitchend", () => pauseAutoFollow(4000));
-  map.on("dragend", () => pauseAutoFollow(4000));
+  map.on("zoomend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
+  map.on("pitchend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
+  map.on("dragend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
   let _azRotateRaf = 0;
   map.on("rotate", () => {
     if (_azRotateRaf) return;
@@ -2382,8 +2458,8 @@ if (window.__azimuteGeoInitialized) {
     });
   });
 
-  map.on("rotateend", () => {
-    pauseAutoFollow(4000);
+  map.on("rotateend", (ev) => {
+    if (ev && ev.originalEvent) pauseAutoFollow(4000);
     document.body.classList.remove("az-map-interacting");
     recomputeQuadranteSectors(false);
   });
@@ -2459,13 +2535,26 @@ if (window.__azimuteGeoInitialized) {
             ? [azimuteLastGeoLon, azimuteLastGeoLat]
             : null)));
 
+    const pullFreshGps = () => {
+      if (!("geolocation" in navigator)) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          handleIncomingGpsCoords(pos.coords, false);
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
+      );
+    };
+
     if (operatorLngLat) {
       if (!lastPos) lastPos = [operatorLngLat[1], operatorLngLat[0]];
       if (!gpsMarker) setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
+      triggerSmoothMarkerPulse();
       map.stop();
       safeMapResize();
       setFollowState(true);
-      setHeadingUpState(Boolean(isNavigationStarted), false);
+      const wantRotate = Boolean(isNavigationStarted || preferHeadingUp);
+      setHeadingUpState(wantRotate, false);
       if (isNavigationStarted) {
         refreshStabilizedHeading(true);
         const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
@@ -2478,7 +2567,16 @@ if (window.__azimuteGeoInitialized) {
           padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
           duration: 500,
           essential: true
-        });
+        }, { azInternalRotate: true });
+      } else if (wantRotate && (hasCompassReading || isMovingCourseActive())) {
+        refreshStabilizedHeading(true);
+        map.easeTo({
+          center: operatorLngLat,
+          zoom: Math.max(map.getZoom(), 16.8),
+          bearing: stableHeading,
+          duration: 500,
+          essential: true
+        }, { azInternalRotate: true });
       } else {
         map.easeTo({
           center: operatorLngLat,
@@ -2486,6 +2584,7 @@ if (window.__azimuteGeoInitialized) {
           essential: true
         });
       }
+      pullFreshGps();
       if (statusEl) statusEl.textContent = "Centralizado na sua posicao";
     } else if ("geolocation" in navigator) {
       if (statusEl) statusEl.textContent = "Buscando sinal GPS...";
@@ -2976,7 +3075,9 @@ if (window.__azimuteGeoInitialized) {
   if (headingUpBtn) {
     headingUpBtn.addEventListener("click", () => {
       userTouchPauseUntil = 0;
-      setHeadingUpState(!headingUpMode);
+      preferHeadingUp = !preferHeadingUp;
+      try { localStorage.setItem("az_geo_heading_up", preferHeadingUp ? "1" : "0"); } catch (_) {}
+      setHeadingUpState(preferHeadingUp, !preferHeadingUp ? false : undefined);
       if (headingUpMode) refreshStabilizedHeading(true);
     });
   }
@@ -3323,7 +3424,8 @@ if (window.__azimuteGeoInitialized) {
     });
   }
 
-  map.on("dragstart", () => {
+  map.on("dragstart", (ev) => {
+    if (!ev || !ev.originalEvent) return;
     window.azimuteSetCameraFocus("none");
     if (isNavigationStarted && recenterNavBtn) {
       recenterNavBtn.style.display = "inline-flex";
@@ -4098,24 +4200,29 @@ if (window.__azimuteGeoInitialized) {
   let lastOrientationTickMs = 0;
   function handleOrientationEvent(e, isAbsolute) {
     const nowMs = performance.now();
-    if (nowMs - lastOrientationTickMs < 65) return;
+    if (nowMs - lastOrientationTickMs < 55) return;
 
     let incomingHeading = null;
     if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
       hasAbsoluteCompass = true;
       incomingHeading = normalizeAngle(e.webkitCompassHeading);
-    } else if ((isAbsolute || e.absolute === true) && typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
-      hasAbsoluteCompass = true;
+    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+      if (!isAbsolute && e.absolute !== true && hasAbsoluteCompass) {
+        return;
+      }
+      if (isAbsolute || e.absolute === true) {
+        hasAbsoluteCompass = true;
+      }
       incomingHeading = normalizeAngle(360 - e.alpha);
     } else {
       return;
     }
 
     lastOrientationTickMs = nowMs;
-    if (!headingUpMode && !isNavigationStarted) return;
+    hasCompassReading = true;
     const prevRaw = rawCompassHeading;
     rawCompassHeading = pushSmoothedCompass(incomingHeading);
-    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 6) {
+    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
       refreshStabilizedHeading(false);
     }
   }
@@ -5008,12 +5115,12 @@ if (window.__azimuteGeoInitialized) {
       lastGpsHeading = heading;
     }
 
-    if (!accuracy || accuracy <= 30) {
+    if (!accuracy || accuracy <= 65) {
       if (!prevTrackPos) {
         prevTrackPos = [latitude, longitude];
       } else {
         const movedKm = calcDistanceKm(prevTrackPos[0], prevTrackPos[1], latitude, longitude);
-        if (movedKm >= 0.012) {
+        if (movedKm >= 0.008) {
           computedGpsCourse = calcBearingDeg(prevTrackPos[0], prevTrackPos[1], latitude, longitude);
           prevTrackPos = [latitude, longitude];
           lastMoveTimestamp = Date.now();
@@ -5070,29 +5177,51 @@ if (window.__azimuteGeoInitialized) {
           easing: (t) => 1 - Math.pow(1 - t, 2)
         });
       } else {
-        map.easeTo({
+        const easeOpts = {
           center: [longitude, latitude],
           duration: 500,
+          essential: true,
           easing: (t) => 1 - Math.pow(1 - t, 2)
-        });
+        };
+        if (headingUpMode && (hasCompassReading || isMovingCourseActive())) {
+          easeOpts.bearing = stableHeading;
+        }
+        map.easeTo(easeOpts, { azInternalRotate: true });
       }
     }
   }
 
+  window.azimuteOnMainGpsFix = (coords) => handleIncomingGpsCoords(coords, false);
+  window._azGetGpsMarkerLngLat = () => (gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null);
+
   syncFromMainAzimuteGps(true);
   setInterval(() => { if (!document.hidden) syncFromMainAzimuteGps(false); }, 3500);
 
-  if ("geolocation" in navigator) {
-    navigator.geolocation.watchPosition(
+  let mainGeoWatchId = null;
+  let mainGeoRetryTimer = null;
+  function startMainGeoWatch() {
+    if (!("geolocation" in navigator)) return;
+    if (mainGeoWatchId !== null) {
+      try { navigator.geolocation.clearWatch(mainGeoWatchId); } catch (_) {}
+      mainGeoWatchId = null;
+    }
+    mainGeoWatchId = navigator.geolocation.watchPosition(
       (pos) => {
         handleIncomingGpsCoords(pos.coords, false);
       },
       () => {
         syncFromMainAzimuteGps(false);
+        if (!mainGeoRetryTimer) {
+          mainGeoRetryTimer = setTimeout(() => {
+            mainGeoRetryTimer = null;
+            startMainGeoWatch();
+          }, 5000);
+        }
       },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
     );
   }
+  startMainGeoWatch();
 
   window.azimuteGeoInvalidate = function () {
     requestAnimationFrame(() => {
@@ -12104,6 +12233,18 @@ if (document.readyState === "loading") {
     }
     tac.prevPos = { lat: lat, lng: lng, ts: now };
     tac.myPos = { lat: lat, lng: lng };
+    window.azimuteCurrentGps = {
+      lat: lat,
+      lng: lng,
+      accuracy: pos.coords.accuracy,
+      altitude: pos.coords.altitude,
+      speed: pos.coords.speed,
+      heading: pos.coords.heading,
+      ts: now
+    };
+    if (typeof window.azimuteOnMainGpsFix === "function") {
+      try { window.azimuteOnMainGpsFix(pos.coords); } catch (_) {}
+    }
     if (typeof pos.coords.accuracy !== "number" || pos.coords.accuracy <= 45) {
       const addedPeg = appendPointToPegadasBuffer(tac.myPassivePegadas, lat, lng, now);
       if (addedPeg) {
