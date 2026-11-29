@@ -1836,34 +1836,49 @@
     transform: translate3d(-50%, 0, 0) !important;
     max-height: calc(100dvh - 150px) !important;
   }
+  #azDroneCenterFab {
+    position: absolute !important;
+    width: 42px !important;
+    height: 42px !important;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 70px !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: 100046 !important;
+  }
   @media (orientation: landscape) {
     #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed),
     body.az-drone-landscape-fs #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) {
       top: 8px !important;
       left: 50% !important;
       transform: translate3d(-50%, 0, 0) !important;
-      width: min(560px, calc(100vw - 260px)) !important;
+      width: min(620px, calc(100vw - 140px)) !important;
       max-width: calc(100vw - 24px) !important;
-      max-height: calc(100dvh - 84px) !important;
+      max-height: calc(100dvh - 56px) !important;
+      padding: 12px 14px !important;
+      gap: 10px !important;
+    }
+    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-step-box {
       padding: 10px 12px !important;
       gap: 8px !important;
     }
-    #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-step-box {
-      padding: 8px 10px !important;
-      gap: 7px !important;
-    }
     #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-step-head {
-      font-size: 11px !important;
+      font-size: 12px !important;
     }
     #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-drone-pill-btn,
     #azDroneHudBar[data-drone-type="recon"]:not(.is-collapsed) .az-recon-input {
-      min-height: 36px !important;
-      font-size: 11px !important;
-      padding: 6px 10px !important;
+      min-height: 40px !important;
+      font-size: 12px !important;
+      padding: 6px 12px !important;
+    }
+    #azDroneSticksLayer {
+      bottom: 14px !important;
+      padding: 0 124px 0 66px !important;
     }
   }
   body.az-drone-landscape-fs #azDroneSticksLayer {
-    bottom: 66px !important;
+    bottom: 14px !important;
+    padding: 0 124px 0 66px !important;
   }
   .az-recon-step-box {
     width: 100%;
@@ -2057,7 +2072,7 @@
     display: none;
     justify-content: space-between;
     align-items: center;
-    padding: 0 12px 0 64px;
+    padding: 0 124px 0 66px;
   }
   #azDroneSticksLayer.is-open { display: flex !important; }
   .az-drone-stick-pad {
@@ -3464,4 +3479,19 @@
     background: #2A0E0E !important;
     border-color: #EF4444 !important;
     color: #FECACA !important;
+  }
+
+  body.az-map-expanded #azGeoTbtBar.is-active,
+  body.az-map-fullscreen #azGeoTbtBar.is-active {
+    position: fixed !important;
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 0, 0) !important;
+    width: min(440px, calc(100vw - 24px)) !important;
+    z-index: 100060 !important;
+    background: #0D0D0D !important;
+    border: 1.5px solid #C5A869 !important;
+    border-radius: 10px !important;
+    padding: 8px 10px !important;
+    display: flex !important;
   }

@@ -2400,8 +2400,6 @@
     if (typeof window.restoreReconTempLayer === "function") window.restoreReconTempLayer();
     if (typeof stopAllyFlyoverMonitor === "function") stopAllyFlyoverMonitor();
     if (typeof window.azimuteStopDroneStrobe === "function") window.azimuteStopDroneStrobe();
-    if (document.body) document.body.classList.remove("az-drone-landscape-fs");
-    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){}); } catch (_) {}
     const sugBox = document.getElementById("azReconAddressSuggestions");
     if (sugBox) sugBox.style.display = "none";
     if (typeof window.updateDroneCraftOnMap === "function") window.updateDroneCraftOnMap(0, 0, 0, false);
@@ -3140,6 +3138,17 @@
       }
       if (!map.getSource("az-recon-pins-src")) {
         map.addSource("az-recon-pins-src", { type: "geojson", data: emptyGeo });
+        map.addLayer({
+          id: "az-recon-pins-circles",
+          type: "circle",
+          source: "az-recon-pins-src",
+          paint: {
+            "circle-radius": 6.5,
+            "circle-color": ["match", ["get", "kind"], "escada", "#F59E0B", "beco", "#38BDF8", "#C5A869"],
+            "circle-stroke-color": "#010101",
+            "circle-stroke-width": 2
+          }
+        });
         map.addLayer({
           id: "az-recon-pins-layer",
           type: "symbol",
@@ -4709,6 +4718,16 @@
       state.paused = false;
       state.targetZoom = 16.95;
       state.targetPitch = 42;
+      state.manualZoom = false;
+      if (!state.zoomPickBound && typeof m.on === "function") {
+        state.zoomPickBound = true;
+        m.on("zoomstart", function (ev) {
+          if (ev && ev.originalEvent && tac.droneMode && tac.droneType === "recon") {
+            state.manualZoom = true;
+            state.manualZoomUntil = Date.now() + 600000;
+          }
+        });
+      }
       state.inspectUntil = 0;
       state.inspectSpin = false;
       state.rthAdded = false;
@@ -4908,6 +4927,15 @@
                 }
               }
               if (vChanged) {
+                if (state.revealedFeatures.length < 120) {
+                  const lastAdd = a.escadarias.slice(-1).concat(a.becos.slice(-1), a.ruas.slice(-1));
+                  lastAdd.forEach(function (it) {
+                    if (it && Array.isArray(it.coords) && it.coords.length >= 2 && !state.revealedFeatures.some(function (rf) { return rf.name === it.name; })) {
+                      state.revealedFeatures.push({ id: "scan_" + state.revealedFeatures.length, name: it.name, kind: it.kind || "rua", coords: it.coords, mid: { lat: it.lat, lng: it.lng } });
+                    }
+                  });
+                  updateReconGeoJsonLayers();
+                }
                 const pEl = document.getElementById("azSectorAnalysisPanel");
                 if (pEl && pEl.classList.contains("is-open")) renderSectorAnalysisPanel();
               }
@@ -4986,7 +5014,9 @@
             curP = curP + (state.targetPitch - curP) * Math.min(1, dt * 1.8);
           }
 
-          if (typeof m.jumpTo === "function") {
+          if (state.manualZoom || Date.now() <= state.manualZoomUntil) {
+            if (typeof m.setCenter === "function") m.setCenter([nextLng, nextLat]);
+          } else if (typeof m.jumpTo === "function") {
             m.jumpTo({ center: [nextLng, nextLat], zoom: curZ, pitch: curP });
           }
         }
@@ -5789,7 +5819,8 @@
   })();
 
   window.azimuteHideDroneUiOnTabLeave = function () {
-    if (tac.droneMode) {
+    const reconRunning = !!(tac.droneMode && tac.droneType === "recon" && tac.reconRaf);
+    if (tac.droneMode && !reconRunning) {
       closeDroneMode(true);
     }
     ["azDroneHudBar", "azDroneReticle", "azReconConfirmAreaBar", "azReconQMarkCard", "azDroneSticksLayer", "azGeoSearchReconBtn", "azReconAddressSuggestions", "azDroneCenterFab"].forEach(function (id) {
@@ -5799,6 +5830,10 @@
         el.style.display = "none";
       }
     });
+    if (reconRunning) {
+      const bgBar = document.getElementById("azReconBgProgressBar");
+      if (bgBar) bgBar.style.display = "flex";
+    }
   };
 
   (function bindDroneLandscapeFullscreen() {

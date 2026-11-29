@@ -1213,6 +1213,10 @@ if (window.__azimuteGeoInitialized) {
           }
         });
       }
+      try {
+        if (outlineId && targetMap.getLayer(outlineId)) targetMap.moveLayer(outlineId);
+        if (targetMap.getLayer(lineId)) targetMap.moveLayer(lineId);
+      } catch (_) {}
       return true;
     } catch (e) {
       return false;
@@ -2011,6 +2015,7 @@ if (window.__azimuteGeoInitialized) {
     `;
   }
 
+  window.azimuteGeoShowDest = showDestinationOnMap;
   function showDestinationOnMap(title, subtitle, lat, lng) {
     firstGpsFix = false;
     isNavigationStarted = false;
@@ -2281,7 +2286,7 @@ if (window.__azimuteGeoInitialized) {
       map.flyTo({
         center: [camLatLng[1], camLatLng[0]],
         zoom: 18.2,
-        pitch: 62,
+        pitch: 58,
         bearing: stableHeading,
         padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
         duration: reducedMotion ? 0 : 550,
@@ -2289,6 +2294,7 @@ if (window.__azimuteGeoInitialized) {
       });
     }
 
+    if (recenterNavBtn) recenterNavBtn.style.display = "none";
     if (tbtBar) tbtBar.classList.add("is-active");
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -2379,8 +2385,12 @@ if (window.__azimuteGeoInitialized) {
     const nextLabel = distMeters > 0 ? `Em ${distMeters} m • ${actionText}` : actionText;
     const syncedVia = readSyncedStreetFromLocationCard() || cachedCurrentStreet || "Via atual";
 
+    const tbtMetaEl = document.getElementById("azGeoTbtMeta");
+    const remMin = Math.max(1, Math.round((distToDestKm / (currentTravelMode === "pe" ? 4.8 : currentTravelMode === "moto" ? 42 : 34)) * 60));
+    const remDistStr = distToDestKm < 1 ? `${Math.round(distToDestKm * 1000)} m` : `${distToDestKm.toFixed(1).replace(".", ",")} km`;
     if (tbtNextEl) tbtNextEl.textContent = nextLabel;
     if (tbtCurrentEl) tbtCurrentEl.textContent = `Via atual: ${syncedVia}`;
+    if (tbtMetaEl) tbtMetaEl.textContent = `${remMin} min • ${remDistStr}`;
     if (radarNextStepEl) radarNextStepEl.textContent = nextLabel;
     if (radarCurrentViaEl) radarCurrentViaEl.textContent = syncedVia;
   }
@@ -2418,11 +2428,14 @@ if (window.__azimuteGeoInitialized) {
       updateRouteSources();
       map.easeTo({
         pitch: 0,
+        bearing: 0,
         zoom: 16,
         padding: { top: 0, bottom: 0, left: 0, right: 0 },
         duration: 300
       });
+      if (recenterNavBtn) recenterNavBtn.style.display = "none";
       if (tbtBar) tbtBar.classList.remove("is-active");
+      if (typeof window._azClearTacRouteOnly === "function") window._azClearTacRouteOnly();
       if (startNavBtn) {
         startNavBtn.disabled = true;
         startNavBtn.style.display = "none";
@@ -2541,7 +2554,8 @@ if (window.__azimuteGeoInitialized) {
       const bounds = new maplibregl.LngLatBounds();
       activeRouteCoords.forEach(([lat, lng]) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, { padding: 48, pitch: 0, maxZoom: 16 });
-      if (tbtBar) tbtBar.classList.add("is-active");
+      if (recenterNavBtn) recenterNavBtn.style.display = "none";
+    if (tbtBar) tbtBar.classList.add("is-active");
       updateTurnByTurnProgress();
       window.azimuteUpdateRadarHudVisibility();
       statusEl.textContent = `Rota pronta (${km} km • ~${min} min). Toque em INICIAR ROTA.`;
@@ -2796,13 +2810,25 @@ if (window.__azimuteGeoInitialized) {
     });
   }
 
+  const recenterNavBtn = document.getElementById("azGeoRecenterNavBtn");
+  if (recenterNavBtn) {
+    recenterNavBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      recenterNavBtn.style.display = "none";
+      triggerCenterOnMyPosition();
+    });
+  }
+
   map.on("dragstart", () => {
     if (followGps) setFollowState(false);
+    if (isNavigationStarted && recenterNavBtn) {
+      recenterNavBtn.style.display = "inline-flex";
+    }
   });
 
   window.azimuteGetActiveRouteDest = () => activeRouteDest || currentDestination;
 
-  window.azimuteClearDestinationAndRoute = function () {
+  window.azimuteClearDestinationAndRoute = function (fromTacClear) {
     if (typeof window.azClearGeoSearchGeometry === "function") {
       window.azClearGeoSearchGeometry();
     }
@@ -2821,10 +2847,12 @@ if (window.__azimuteGeoInitialized) {
     if (map) {
       map.easeTo({
         pitch: 0,
+        bearing: 0,
         padding: { top: 0, bottom: 0, left: 0, right: 0 },
         duration: 250
       });
     }
+    if (recenterNavBtn) recenterNavBtn.style.display = "none";
     if (routeBox) routeBox.classList.remove("is-open");
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -2835,6 +2863,9 @@ if (window.__azimuteGeoInitialized) {
     if (targetEl) targetEl.innerHTML = "Destino: <strong>Nenhum</strong>";
     if (statusEl) statusEl.textContent = lastPos ? "GPS ativo" : "Aguardando GPS...";
     drawOrbeVectorAndRing();
+    if (!fromTacClear && typeof window._azClearTacRouteOnly === "function") {
+      window._azClearTacRouteOnly();
+    }
   };
 
   if (clearBtn) clearBtn.addEventListener("click", () => {
@@ -2875,7 +2906,7 @@ if (window.__azimuteGeoInitialized) {
           source: "az-search-geom-src",
           filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#C5A869", "line-width": 2.5, "line-opacity": 0.95 }
+          paint: { "line-color": "#C5A869", "line-width": 3.2, "line-dasharray": [3, 2.2], "line-opacity": 0.98 }
         });
       }
       if (!targetMap.getLayer("az-search-line-casing")) {
@@ -2895,9 +2926,12 @@ if (window.__azimuteGeoInitialized) {
           source: "az-search-geom-src",
           filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#C5A869", "line-width": 6, "line-opacity": 1 }
+          paint: { "line-color": "#C5A869", "line-width": 7.5, "line-opacity": 1 }
         });
       }
+      ["az-search-poly-fill", "az-search-poly-outline", "az-search-line-casing", "az-search-line-core"].forEach((lid) => {
+        try { if (targetMap.getLayer(lid)) targetMap.moveLayer(lid); } catch (_) {}
+      });
       return true;
     } catch (_) {
       return false;
@@ -2919,12 +2953,31 @@ if (window.__azimuteGeoInitialized) {
       try {
         _geoSearchGeomAbort = new AbortController();
         const qStr = [opt.title, opt.subtitle, "Minas Gerais, Brasil"].filter(Boolean).join(", ");
-        const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=1&countrycodes=br&q=${encodeURIComponent(qStr)}`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=5&countrycodes=br&q=${encodeURIComponent(qStr)}`;
         const res = await fetch(url, { signal: _geoSearchGeomAbort.signal });
         if (res.ok) {
           const arr = await res.json();
-          if (Array.isArray(arr) && arr[0] && arr[0].geojson && arr[0].geojson.type !== "Point") {
-            g = arr[0].geojson;
+          const hit = Array.isArray(arr) ? arr.find((it) => it && it.geojson && it.geojson.type !== "Point") : null;
+          if (hit) g = hit.geojson;
+        }
+        if ((!g || g.type === "Point") && Number.isFinite(opt.lat) && Number.isFinite(opt.lng) && opt.title) {
+          const safeRoad = String(opt.title).split(",")[0].replace(/"/g, "").trim();
+          if (safeRoad.length >= 3) {
+            const ovQ = `[out:json][timeout:6];way(around:900,${opt.lat},${opt.lng})["name"~"${safeRoad}",i];out geom;`;
+            const ovRes = await fetch("https://overpass-api.de/api/interpreter", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+              body: "data=" + encodeURIComponent(ovQ),
+              signal: _geoSearchGeomAbort.signal
+            });
+            if (ovRes.ok) {
+              const ovJson = await ovRes.json();
+              const lines = (ovJson && Array.isArray(ovJson.elements) ? ovJson.elements : [])
+                .filter((el) => Array.isArray(el.geometry) && el.geometry.length >= 2)
+                .map((el) => el.geometry.map((pt) => [pt.lon, pt.lat]));
+              if (lines.length === 1) g = { type: "LineString", coordinates: lines[0] };
+              else if (lines.length > 1) g = { type: "MultiLineString", coordinates: lines };
+            }
           }
         }
       } catch (_) {}
@@ -8068,30 +8121,37 @@ if (document.readyState === "loading") {
   }
 
   async function generateRouteToTarget(tLat, tLng, name) {
-    const map = getActiveMap();
-    if (!map) return;
-    const oLat = tac.myPos ? tac.myPos.lat : map.getCenter().lat;
-    const oLng = tac.myPos ? tac.myPos.lng : map.getCenter().lng;
+    const label = name || "Alfinete";
+    tac.activeRouteTarget = { lat: tLat, lng: tLng, name: label };
     tac.hasActiveRoute = true;
+    renderLineOnMaps("az-tac-route", "az-tac-route-line", [], "#C5A869", false);
     refreshLeftControls();
-    try {
-      const url = `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${tLng},${tLat}?overview=full&geometries=geojson`;
-      const d = await (await fetch(url)).json();
-      if (d && d.routes && d.routes[0]) {
-        const r = d.routes[0];
-        renderLineOnMaps("az-tac-route", "az-tac-route-line", r.geometry.coordinates, "#38BDF8", false, `ROTA → ${name}: ${formatDistance(r.distance)}`);
-        return;
-      }
-    } catch (_) {}
-    renderLineOnMaps("az-tac-route", "az-tac-route-line", [[oLng, oLat], [tLng, tLat]], "#38BDF8", true, `AZIMUTE → ${name}`);
+    if (typeof window.azimuteGeoShowDest === "function") {
+      window.azimuteGeoShowDest(label, "Destino selecionado", tLat, tLng);
+    }
+    const mode = typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null;
+    if (mode && typeof window.azimuteGeoRouteTo === "function") {
+      await window.azimuteGeoRouteTo(tLat, tLng, label, false);
+    } else if (typeof window.azimuteGeoRouteTo === "function") {
+      await window.azimuteGeoRouteTo(tLat, tLng, label, false);
+      showToast("Selecione A PE ou CARRO e toque em GERAR ROTA.");
+    }
   }
 
-  function clearRouteFromMaps() {
+  window._azClearTacRouteOnly = function () {
     tac.hasActiveRoute = false;
+    tac.activeRouteTarget = null;
     tac.activeCrumbIndex = -1;
     if (tac.breadcrumbs.length > 0) renderBreadcrumbRoute(true);
-    renderLineOnMaps("az-tac-route", "az-tac-route-line", [], "#38BDF8", false);
+    renderLineOnMaps("az-tac-route", "az-tac-route-line", [], "#C5A869", false);
     refreshLeftControls();
+  };
+
+  function clearRouteFromMaps() {
+    window._azClearTacRouteOnly();
+    if (typeof window.azimuteClearDestinationAndRoute === "function") {
+      window.azimuteClearDestinationAndRoute(true);
+    }
   }
 
   /* =====================================================================
@@ -9158,8 +9218,11 @@ if (document.readyState === "loading") {
       removeBloodhoundTargetById(pinId);
     }
     const activeDest = typeof window.azimuteGetActiveRouteDest === "function" ? window.azimuteGetActiveRouteDest() : null;
-    if (activeDest && removedPin && Math.abs(activeDest.lat - removedPin.lat) < 0.0003 && Math.abs(activeDest.lng - removedPin.lng) < 0.0003) {
-      if (typeof window.azimuteClearDestinationAndRoute === "function") window.azimuteClearDestinationAndRoute();
+    const tacDest = tac.activeRouteTarget;
+    const matchGeo = activeDest && removedPin && Math.abs(activeDest.lat - removedPin.lat) < 0.0004 && Math.abs(activeDest.lng - removedPin.lng) < 0.0004;
+    const matchTac = tacDest && removedPin && Math.abs(tacDest.lat - removedPin.lat) < 0.0004 && Math.abs(tacDest.lng - removedPin.lng) < 0.0004;
+    if (matchGeo || matchTac) {
+      clearRouteFromMaps();
     }
     savePinsToStorage();
     if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();

@@ -600,14 +600,16 @@
       <div class="az-geo-tbt-main">
         <span id="azGeoTbtNext" class="az-geo-tbt-next">Siga pela via atual</span>
         <span id="azGeoTbtCurrent" class="az-geo-tbt-current">Via: ---</span>
+        <span id="azGeoTbtMeta" style="font-size:10px;font-family:monospace;font-weight:800;color:#C5A869;">-- min • -- km</span>
       </div>
-      <button type="button" id="azGeoStopRouteBtn" class="az-geo-btn subtle">Encerrar</button>
+      <button type="button" id="azGeoStopRouteBtn" class="az-geo-btn subtle" style="border-color:#EF4444;color:#FCA5A5;">Encerrar</button>
     </div>
 
     <div id="azTopHudSlot"></div>
 
     <div class="az-geo-stage" id="azGeoStage">
       <div id="azGeoMap"></div>
+      <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:70px;transform:translate3d(-50%,0,0);z-index:100058;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
       <div id="azGeoLeftOverlayCol">
         <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:35px;height:26px;border-radius:6px;background:#141414;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">▲</button>
         <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Buscar rua, unidade ou hospital">
