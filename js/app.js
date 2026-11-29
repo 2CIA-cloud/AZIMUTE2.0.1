@@ -3324,6 +3324,7 @@
             azimuteCurrentViewId = viewId;
 if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
             if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();
+            if (viewId === 'rpas' && typeof window.renderRpasFleetSelector !== 'function' && typeof window.azimuteLoadDronesModule === 'function') { window.azimuteLoadDronesModule().then(function(){ if (typeof window.renderRpasFleetSelector === 'function') window.renderRpasFleetSelector(); }); }
             // No Modo GRID (e geral), exibe os blocos superiores de Telemetria, Orientação e Copiar QTH (#gridModeTacticalCockpit) SOMENTE na Tela Início ('home')
             syncGridCockpitVisibility(viewId);
 
@@ -4491,7 +4492,8 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
                 handleAutoOrientationMode();
             }
             loadNotepadContent();
-            loadDroneNotes();
+            if (typeof loadDroneNotes === 'function') loadDroneNotes();
             loadProjectIdeas();
             showView('home');
         };
+(function(){ if (window.lucide && typeof window.lucide.createIcons === 'function' && !window.lucide._azCoalesced) { const _orig = window.lucide.createIcons.bind(window.lucide); let _raf = 0; window.lucide.createIcons = function(opts){ if (opts && opts.root) return _orig(opts); if (_raf) return; _raf = requestAnimationFrame(function(){ _raf = 0; _orig(); }); }; window.lucide._azCoalesced = true; } })();

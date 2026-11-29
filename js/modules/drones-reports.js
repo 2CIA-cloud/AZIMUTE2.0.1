@@ -3312,16 +3312,27 @@
     window.updateDroneCraftOnMap = function (lng, lat, bearingDeg, show) {
       const m = getActiveMap();
       if (!m) return;
-      ensureReconLayers(m);
-      const src = m.getSource("az-drone-craft-src");
+      let src = m.getSource("az-drone-craft-src");
+      if (!src) {
+        ensureReconLayers(m);
+        src = m.getSource("az-drone-craft-src");
+      }
       if (!src) return;
       if (!show || typeof lng !== "number" || typeof lat !== "number") {
+        tac._droneCraftPos = null;
+        const dFab = document.getElementById("azDroneCenterFab");
+        if (dFab) dFab.style.display = "none";
         src.setData({ type: "FeatureCollection", features: [] });
         return;
       }
+      tac._droneCraftPos = { lng: lng, lat: lat, bearing: Number(bearingDeg) || 0 };
+      const dFabOn = document.getElementById("azDroneCenterFab");
+      if (dFabOn && tac.droneMode) dFabOn.style.display = "inline-flex";
       const myCol = typeof getColorHex === "function" ? getColorHex(tac.myColorId) : "#C5A869";
       const icoName = "az-drone-craft-" + myCol.replace("#", "");
-      registerSvgImageOnMap(m, icoName, makeRealisticDroneSvg(myCol), 56);
+      if (!m.hasImage || !m.hasImage(icoName)) {
+        registerSvgImageOnMap(m, icoName, makeRealisticDroneSvg(myCol), 56);
+      }
       ensureDroneStrobeRunning();
       src.setData({
         type: "FeatureCollection",
@@ -4731,6 +4742,9 @@
 
       let lastTs = performance.now();
       let lastEtaTs = 0;
+      let lastFeatScanTs = 0;
+      let lastZoomTarget = 16.75;
+      let lastPitchTarget = 40;
       function tickRecon(now) {
         if (!tac.droneMode || tac.droneType !== "recon") { tac.reconRaf = 0; return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -4847,10 +4861,14 @@
             window.updateDroneCraftOnMap(nextLng, nextLat, info.bearing, true);
           }
 
-          // Amostragem contínua em tempo real das ruas/becos/escadas na viewport durante o voo
-          if (!wp.isTransit && !wp.isRth && now - lastEtaTs > 350 && typeof m.queryRenderedFeatures === "function") {
+          // Amostragem contínua throttled (1200ms) com bbox compacto ao redor do drone (60fps safe)
+          if (!wp.isTransit && !wp.isRth && now - lastFeatScanTs > 1200 && typeof m.queryRenderedFeatures === "function") {
+            lastFeatScanTs = now;
             try {
-              const vFeats = m.queryRenderedFeatures();
+              const ptScreen = typeof m.project === "function" ? m.project([nextLng, nextLat]) : null;
+              const vFeats = ptScreen
+                ? m.queryRenderedFeatures([[ptScreen.x - 45, ptScreen.y - 45], [ptScreen.x + 45, ptScreen.y + 45]])
+                : [];
               let vChanged = false;
               const a = state.analysis;
               const pushUniq = function (arr, name, coords, lat, lng, kind, vp) {
@@ -4928,7 +4946,7 @@
             }
           }
 
-          // ETA e fase dentro da barra (sem sobrepor mapa)
+          // ETA, alvo de zoom e audio pitch throttled (350ms) para manter 60fps estaveis
           if (now - lastEtaTs > 350) {
             lastEtaTs = now;
             let remDist = info.dist;
@@ -4936,28 +4954,33 @@
               remDist += calcDistAndBearing(state.waypoints[k].lat, state.waypoints[k].lng, state.waypoints[k + 1].lat, state.waypoints[k + 1].lng).dist;
             }
             const etaSec = remDist / Math.max(30, 88 * state.speedMult);
-            const destTxt = state.destLabel ? (" → " + state.destLabel.toUpperCase()) : "";
-            const tag = wp.isRth ? "RETORNO RTH" : (wp.isTransit ? ("TRÂNSITO" + destTxt) : "VARREDURA");
+            const destTxt = state.destLabel ? (" -> " + state.destLabel.toUpperCase()) : "";
+            const tag = wp.isRth ? "RETORNO RTH" : (wp.isTransit ? ("TRANSITO" + destTxt) : "VARREDURA");
             setReconStatus(tag, formatEtaSec(etaSec));
+
+            let nearbyAlleys = 0;
+            for (let ri = 0; ri < state.revealedFeatures.length; ri++) {
+              const rf = state.revealedFeatures[ri];
+              if (rf && rf.mid && calcDistAndBearing(nextLat, nextLng, rf.mid.lat, rf.mid.lng).dist <= 95) nearbyAlleys++;
+            }
+            lastZoomTarget = (wp.isTransit || wp.isRth) ? 15.8 : (nearbyAlleys >= 2 ? 17.55 : 16.75);
+            lastPitchTarget = (wp.isTransit || wp.isRth) ? 35 : (nearbyAlleys >= 2 ? 48 : 40);
+
+            if (typeof window.updateDroneAvataPitch === "function") {
+              window.updateDroneAvataPitch(0.85 + state.speedMult * 0.14);
+            }
           }
 
-          // Auto-Altitude suave (60fps lerp)
+          // Auto-Altitude suave (60fps lerp sem alocacoes)
           if (Date.now() > state.manualZoomUntil) {
-            let nearbyAlleys = 0;
-            state.revealedFeatures.concat(state.pendingFeatures).forEach(function (rf) {
-              if (calcDistAndBearing(nextLat, nextLng, rf.mid.lat, rf.mid.lng).dist <= 95) nearbyAlleys++;
-            });
-            state.targetZoom = (wp.isTransit || wp.isRth) ? 15.8 : (nearbyAlleys >= 2 ? 17.55 : 16.75);
-            state.targetPitch = (wp.isTransit || wp.isRth) ? 35 : (nearbyAlleys >= 2 ? 48 : 40);
+            state.targetZoom = lastZoomTarget;
+            state.targetPitch = lastPitchTarget;
             curZ = curZ + (state.targetZoom - curZ) * Math.min(1, dt * 1.8);
             curP = curP + (state.targetPitch - curP) * Math.min(1, dt * 1.8);
           }
 
           if (typeof m.jumpTo === "function") {
             m.jumpTo({ center: [nextLng, nextLat], zoom: curZ, pitch: curP });
-          }
-          if (typeof window.updateDroneAvataPitch === "function") {
-            window.updateDroneAvataPitch(0.85 + state.speedMult * 0.14);
           }
         }
         tac.reconRaf = requestAnimationFrame(tickRecon);
@@ -5722,11 +5745,45 @@
   window._azStartMapOrbitAround = startMapOrbitAround;
   window._azOpenDroneMode = openDroneMode;
 
+  window.azimuteCenterOnDrone = function () {
+    const m = getActiveMap();
+    const pos = tac._droneCraftPos || (m && typeof m.getCenter === "function" ? m.getCenter() : null);
+    if (!m || !pos || typeof m.easeTo !== "function") return;
+    tac.droneFollowCamera = true;
+    const dFab = document.getElementById("azDroneCenterFab");
+    if (dFab) dFab.classList.add("is-active");
+    m.easeTo({
+      center: [pos.lng, pos.lat],
+      zoom: Math.max(typeof m.getZoom === "function" ? m.getZoom() : 17, 17),
+      duration: 380,
+      essential: true
+    });
+  };
+  (function bindDroneCenterFab() {
+    const dFab = document.getElementById("azDroneCenterFab");
+    if (dFab && !dFab._azBound) {
+      dFab._azBound = true;
+      dFab.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.azimuteCenterOnDrone();
+      });
+    }
+    const m = getActiveMap();
+    if (m && typeof m.on === "function" && !m._azDroneDragReleaseBound) {
+      m._azDroneDragReleaseBound = true;
+      m.on("dragstart", function () {
+        tac.droneFollowCamera = false;
+        const btn = document.getElementById("azDroneCenterFab");
+        if (btn) btn.classList.remove("is-active");
+      });
+    }
+  })();
+
   window.azimuteHideDroneUiOnTabLeave = function () {
     if (tac.droneMode) {
       closeDroneMode(true);
     }
-    ["azDroneHudBar", "azDroneReticle", "azReconConfirmAreaBar", "azReconQMarkCard", "azDroneSticksLayer", "azGeoSearchReconBtn", "azReconAddressSuggestions"].forEach(function (id) {
+    ["azDroneHudBar", "azDroneReticle", "azReconConfirmAreaBar", "azReconQMarkCard", "azDroneSticksLayer", "azGeoSearchReconBtn", "azReconAddressSuggestions", "azDroneCenterFab"].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) {
         el.classList.remove("is-open", "is-active");

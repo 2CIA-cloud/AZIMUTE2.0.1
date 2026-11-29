@@ -310,7 +310,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.78);
+      box-shadow: none;
     }
 
     .az-geo-locate-fab svg {
@@ -326,7 +326,7 @@
 
     .az-geo-locate-fab.is-pulse {
       transform: scale(0.92);
-      box-shadow: 0 0 0 6px rgba(197, 168, 105, 0.35);
+      box-shadow: none;
     }
 
     .az-geo-compass-badge {
@@ -482,7 +482,7 @@
 
     .az-geo-layer-chip.is-on .dot {
       opacity: 1;
-      box-shadow: 0 0 6px currentColor;
+      box-shadow: none;
     }
 
     .az-geo-layer-count {
@@ -1231,7 +1231,7 @@
       border-radius: 14px;
       padding: 12px;
       color: #F2F0EA;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.92);
+      box-shadow: none;
     }
 
     .az-terrain-top {
@@ -1296,7 +1296,7 @@
       border: 1.5px solid #C5A869;
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+      box-shadow: none;
       display: none;
     }
 
@@ -1363,7 +1363,7 @@
     align-items: center !important;
     justify-content: center !important;
     cursor: pointer;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: none;
   }
   #azK9HudBtn.has-targets {
     display: inline-flex !important;
@@ -1378,7 +1378,7 @@
     border-radius: 50%;
     background: #FFFFFF;
     border: 2px solid #0D0D0D;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
     cursor: grab;
     touch-action: none;
   }
@@ -1394,7 +1394,7 @@
     justify-content: center;
     cursor: move;
     touch-action: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
   }
   .az-trace-mid-handle {
     width: 12px;
@@ -1402,7 +1402,7 @@
     border-radius: 50%;
     background: rgba(197, 168, 105, 0.85);
     border: 1.5px solid #0D0D0D;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
     cursor: pointer;
     touch-action: none;
   }
@@ -1463,7 +1463,7 @@
     display: none;
     flex-direction: column;
     gap: 6px;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.92);
+    box-shadow: none;
   }
   #azK9Popover.is-open { display: flex !important; }
   body.az-map-expanded #azK9Popover {
@@ -1559,7 +1559,7 @@
   }
   #azAtakHamburgerBtn.has-armed-tool {
     border-color: #C5A869 !important;
-    box-shadow: 0 0 0 1px rgba(197, 168, 105, 0.55) inset !important;
+    box-shadow: none;
   }
   #azAtakHamburgerBtn.has-armed-tool::after {
     content: "";
@@ -1586,7 +1586,7 @@
     display: none;
     flex-direction: column;
     gap: 6px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
   }
   body.az-map-expanded #azMapSearchOverlay {
     top: calc(48px + env(safe-area-inset-top, 0px)) !important;
@@ -1633,7 +1633,7 @@
     align-items: center;
     justify-content: center;
     opacity: 1 !important;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: none;
   }
   #azLockMapDrawBtn.is-visible { display: inline-flex !important; }
   #azLockMapDrawBtn.is-locked {
@@ -1666,7 +1666,7 @@
     flex-direction: column;
     gap: 6px;
     color: #FFFFFF;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
     user-select: none;
   }
   .az-remote-tabs {
@@ -1705,7 +1705,7 @@
     flex-direction: column;
     gap: 5px;
     color: #FFFFFF;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.88);
+    box-shadow: none;
   }
   #azPenActiveChipBar.is-open { display: flex !important; }
   #azActiveRouteClearPill {
@@ -1725,7 +1725,7 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.82);
+    box-shadow: none;
   }
   #azActiveRouteClearPill.is-open { display: inline-flex !important; }
   #azOrbitStopPill {
@@ -1745,7 +1745,7 @@
     gap: 5px;
     pointer-events: auto !important;
     touch-action: manipulation !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.92);
+    box-shadow: none;
   }
   #azOrbitStopPill.is-open { display: inline-flex !important; }
   .az-orbit-ico-btn {
@@ -1807,7 +1807,7 @@
     z-index: 100055 !important;
     width: 320px;
     max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 140px);
+    max-height: calc(100dvh - 215px);
     overflow-y: auto;
     background: #0D0D0D !important;
     border: 1.5px solid #C5A869 !important;
@@ -1816,19 +1816,28 @@
     display: none;
     flex-direction: column;
     gap: 6px;
-    box-shadow: none !important;
+    box-shadow: none;
     color: #F2F0EA;
   }
   #azDroneHudBar.is-open { display: flex !important; }
   #azDroneHudBar.is-pick-hidden { display: none !important; }
   #azDroneHudBar.is-collapsed {
     width: auto !important;
-    top: auto !important;
-    bottom: 88px !important;
-    left: 8px !important;
-    transform: none !important;
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 0, 0) !important;
     padding: 5px 10px !important;
     border-radius: 999px !important;
+  }
+  body.az-drone-landscape-fs #azDroneHudBar {
+    top: 8px !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 0, 0) !important;
+    max-height: calc(100dvh - 150px) !important;
+  }
+  body.az-drone-landscape-fs #azDroneSticksLayer {
+    bottom: 10px !important;
   }
   .az-recon-step-box {
     width: 100%;
@@ -1977,7 +1986,7 @@
     flex-direction: column;
     gap: 8px;
     color: #F2F0EA;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.95);
+    box-shadow: none;
   }
   .az-drone-popover.is-open { display: flex !important; }
   .az-drone-sens-row {
@@ -2032,9 +2041,10 @@
     width: 108px;
     height: 108px;
     border-radius: 50%;
-    background: rgba(13, 13, 13, 0.72);
-    border: 1.5px solid rgba(197, 168, 105, 0.65);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85), inset 0 0 14px rgba(0, 0, 0, 0.65);
+    background: #0D0D0D;
+    border: 1.5px solid #C5A869;
+    box-shadow: none;
+    transform: translate3d(0, 0, 0);
     position: relative;
     display: flex;
     align-items: center;
@@ -2061,7 +2071,7 @@
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #D9BF84, #9E8248);
     border: 2px solid #0D0D0D;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.9);
+    box-shadow: none;
     pointer-events: none;
     transform: translate(0px, 0px);
     transition: transform 0.08s ease-out;
@@ -2120,7 +2130,7 @@
     background: #0D0D0D;
     border: 1.5px solid #C5A869;
     border-radius: 12px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.94);
+    box-shadow: none;
     display: none;
     flex-direction: column;
     overflow: hidden;
@@ -2209,7 +2219,7 @@
     letter-spacing: 0.04em;
     pointer-events: none;
     display: none;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
     top: 112px;
     background: #0D0D0D;
     border: 1.5px solid #4ADE80;
@@ -2261,7 +2271,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.97);
+    box-shadow: none;
   }
   #azTeamCommsModal.is-open { display: flex !important; }
   #azRemoteFineTunePad.is-open { display: flex !important; }
@@ -2364,7 +2374,7 @@
     color: #FFFFFF;
     font-size: 9px;
     font-weight: 900;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
     transform: translate(-50%, -50%);
     cursor: pointer;
     white-space: nowrap;
@@ -2392,7 +2402,7 @@
     font-size: 9.5px;
     font-weight: 900;
     white-space: nowrap;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.92);
+    box-shadow: none;
   }
   .az-wasp-pill svg {
     width: 11px;
@@ -2446,7 +2456,7 @@
     flex-direction: column;
     gap: 5px;
     color: #FFFFFF;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.88);
+    box-shadow: none;
   }
   #azWaspHudBar.is-open { display: flex !important; }
   .az-wasp-progress-track {
@@ -2480,7 +2490,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.97);
+    box-shadow: none;
   }
   #azWaspDetailModal.is-open { display: flex !important; }
   .az-wasp-state-grid {
@@ -2531,7 +2541,7 @@
     display: flex;
     flex-direction: column;
     gap: 9px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.95);
+    box-shadow: none;
   }
 
   /* Modo Tela Limpa (Botão Olhinho) */
@@ -2568,7 +2578,7 @@
     opacity: 0;
     transform: scale(0.92);
     contain: layout paint;
-    box-shadow: none !important;
+    box-shadow: none;
   }
   #azRadialWheel.is-open {
     display: block !important;
@@ -2613,7 +2623,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+    box-shadow: none;
   }
   .az-wheel-center-gear svg {
     width: 15px;
@@ -2652,7 +2662,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
   }
   #azPinEditorModal.is-open,
   #azPhotoPinModal.is-open,
@@ -2681,7 +2691,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
   }
   #azEnlaceModal.is-open { display: flex !important; }
   #azPinnedComposerModal {
@@ -2700,7 +2710,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
   }
   #azPinnedComposerModal.is-open { display: flex !important; }
   #azRadioConvModal {
@@ -2721,7 +2731,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.97);
+    box-shadow: none;
   }
   #azRadioConvModal.is-open { display: flex !important; }
   #azTraceDetailModal {
@@ -2742,7 +2752,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.97);
+    box-shadow: none;
   }
   #azTraceDetailModal.is-open { display: flex !important; }
   .az-trace-tags-wrap {
@@ -2783,7 +2793,7 @@
     flex-direction: column;
     gap: 8px;
     color: #FFFFFF;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.97);
+    box-shadow: none;
   }
   #azPlantaModal.is-open { display: flex !important; }
   .az-planta-tabs {
@@ -2863,7 +2873,7 @@
     flex-direction: column;
     gap: 6px;
     color: #FFFFFF;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.88);
+    box-shadow: none;
   }
   #azPlantaAdjustBar.is-open { display: flex !important; }
   .az-fp-handle {
@@ -2876,7 +2886,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.82);
+    box-shadow: none;
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -2928,7 +2938,7 @@
     flex-direction: column;
     gap: 6px;
     color: #FFFFFF;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.95);
+    box-shadow: none;
   }
   #azPinnedPollBanner.is-open { display: flex !important; }
   .az-pinned-vote-grid {
@@ -2950,7 +2960,7 @@
   .az-pinned-vote-btn.is-nao { border-color: #EF4444; color: #FCA5A5; }
   .az-pinned-vote-btn.is-aguarde { border-color: #F59E0B; color: #FBBF24; }
   .az-pinned-vote-btn.is-imp { border-color: #A78BFA; color: #C4B5FD; }
-  .az-pinned-vote-btn.is-chosen { box-shadow: 0 0 0 2px #FFFFFF; background: #262217; }
+  .az-pinned-vote-btn.is-chosen { box-shadow: none; background: #262217; }
   .az-pinned-roster {
     display: flex;
     flex-wrap: wrap;
@@ -3057,7 +3067,7 @@
     flex-direction: column;
     gap: 7px;
     color: #F2F0EA;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.95);
+    box-shadow: none;
   }
   #azMapTextComposer.is-open { display: flex !important; }
   .az-text-size-row, .az-text-color-row {
@@ -3093,7 +3103,7 @@
   .az-text-color-swatch.is-active {
     border-color: #C5A869;
     transform: scale(1.15);
-    box-shadow: 0 0 0 2px #0D0D0D;
+    box-shadow: none;
   }
   .az-pegada-time-pin {
     background: rgba(13, 13, 13, 0.9);
@@ -3105,7 +3115,7 @@
     border-radius: 4px;
     white-space: nowrap;
     pointer-events: none;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
   }
   .az-map-text-pin {
     cursor: pointer;
@@ -3189,7 +3199,7 @@
     font-weight: 900;
     letter-spacing: 0.3px;
     white-space: nowrap;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.35);
+    box-shadow: none;
   }
   .az-tac-pin-dot {
     width: 14px;
@@ -3197,7 +3207,7 @@
     border-radius: 50%;
     background: var(--pin-color, #C5A869);
     border: 2px solid #0D0D0D;
-    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72);
+    box-shadow: none;
     margin-top: 2px;
   }
   .az-tac-pin-icon-wrap {
@@ -3209,7 +3219,7 @@
     background: var(--pin-color, #C5A869);
     color: var(--pin-text-color, #0D0D0D);
     border: 2px solid #0D0D0D;
-    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 3px 8px rgba(0, 0, 0, 0.85);
+    box-shadow: none;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3309,7 +3319,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.9);
+    box-shadow: none;
   }
   .az-crumb-pin.is-active {
     background: #38BDF8;
@@ -3350,8 +3360,8 @@
     100% { transform: scale(2.1); opacity: 0; }
   }
   .az-tac-pin.is-ghost { opacity: 0.55; filter: grayscale(1); }
-  .az-tac-pin.is-gpe .az-tac-pin-badge { box-shadow: 0 0 0 2px #EF4444, 0 3px 10px rgba(0, 0, 0, 0.9); }
-  .az-tac-pin.is-photo-pin .az-tac-pin-badge { box-shadow: 0 0 0 2px #38BDF8, 0 3px 10px rgba(0, 0, 0, 0.9); }
+  .az-tac-pin.is-gpe .az-tac-pin-badge { box-shadow: none; }
+  .az-tac-pin.is-photo-pin .az-tac-pin-badge { box-shadow: none; }
 
   #azActiveSpeakerBanner {
     position: fixed !important;
@@ -3420,7 +3430,7 @@
     font-weight: 800;
     display: none;
     max-width: calc(100vw - 20px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.92);
+    box-shadow: none;
   }
   #azTacHudToast.is-alert {
     background: #2A0E0E !important;

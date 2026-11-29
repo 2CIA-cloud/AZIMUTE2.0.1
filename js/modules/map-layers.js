@@ -187,7 +187,7 @@ if (window.__azimuteGeoInitialized) {
     bearing: 0,
     pitch: 0,
     maxPitch: 65,
-    antialias: true,
+    antialias: false,
     fadeDuration: 0,
     maxTileCacheSize: 180,
     maxTileCacheZoomLevels: 4,
@@ -199,6 +199,9 @@ if (window.__azimuteGeoInitialized) {
   window.azGeoMap = map;
   window.__azimuteGeoInitialized = true;
 
+  function ensure3dBuildingsLayer(tMap, satOn) {
+    if (typeof window._azEnsure3dBuildings === "function") window._azEnsure3dBuildings(tMap, satOn);
+  }
   function syncTiltBadgeUi() {
     if (!tiltBadge) return;
     const is3d = map.getPitch() >= 20;
@@ -210,6 +213,12 @@ if (window.__azimuteGeoInitialized) {
     tiltBadge.addEventListener("click", (e) => {
       e.stopPropagation();
       const nextPitch = map.getPitch() >= 20 ? 0 : 56;
+      if (nextPitch >= 20) {
+        try { ensure3dBuildingsLayer(map, tac.satMode); } catch (_) {}
+        try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "visible"); } catch (_) {}
+      } else {
+        try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
+      }
       map.easeTo({ pitch: nextPitch, duration: 350 });
     });
   }
@@ -299,7 +308,7 @@ if (window.__azimuteGeoInitialized) {
   let destMarker = null;
   let pinMarkers = [];
   let followGps = true;
-  let headingUpMode = true;
+  let headingUpMode = false;
   let firstGpsFix = true;
   let localPoints = [];
 
@@ -989,30 +998,41 @@ if (window.__azimuteGeoInitialized) {
       } catch (e) {}
     }
 
-    // Extrusao 3D volumetrica para edificacoes apenas em zoom alto (60fps)
-    try {
-      const bldLayer = style.layers.find(
-        (l) => (l["source-layer"] || "").toLowerCase().includes("building") && l.source
-      );
-      if (bldLayer && !targetMap.getLayer("az-3d-buildings")) {
-        targetMap.addLayer(
-          {
-            id: "az-3d-buildings",
-            source: bldLayer.source,
-            "source-layer": bldLayer["source-layer"],
-            type: "fill-extrusion",
-            minzoom: 15.8,
-            paint: {
-              "fill-extrusion-color": isSat ? "#C5A869" : "#161616",
-              "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 10],
-              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-              "fill-extrusion-opacity": isSat ? 0.32 : 0.72
-            }
-          },
-          beforeId
+    // Extrusao 3D DESATIVADA no boot (2D plano padrao para 60fps no Android; ativa apenas ao clicar em 3D)
+    window._azEnsure3dBuildings = function (tMap, satOn) {
+      if (!tMap || !tMap.isStyleLoaded || !tMap.isStyleLoaded()) return;
+      try {
+        const st = tMap.getStyle();
+        if (!st || !Array.isArray(st.layers)) return;
+        const bldLayer = st.layers.find(
+          (l) => (l["source-layer"] || "").toLowerCase().includes("building") && l.source
         );
-      }
-    } catch (e) {}
+        if (bldLayer && !tMap.getLayer("az-3d-buildings")) {
+          const firstSymbol = st.layers.find((l) => l.type === "symbol");
+          tMap.addLayer(
+            {
+              id: "az-3d-buildings",
+              source: bldLayer.source,
+              "source-layer": bldLayer["source-layer"],
+              type: "fill-extrusion",
+              minzoom: 16.0,
+              paint: {
+                "fill-extrusion-color": satOn ? "#C5A869" : "#161616",
+                "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 10],
+                "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+                "fill-extrusion-opacity": satOn ? 0.32 : 0.72
+              }
+            },
+            firstSymbol ? firstSymbol.id : undefined
+          );
+        }
+      } catch (_) {}
+    };
+    if (typeof targetMap.getPitch === "function" && targetMap.getPitch() >= 20) {
+      window._azEnsure3dBuildings(targetMap, isSat);
+    } else if (targetMap.getLayer && targetMap.getLayer("az-3d-buildings")) {
+      try { targetMap.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
+    }
   }
 
   function enhanceMapReadability(targetMap, themeMode) {
@@ -1978,6 +1998,8 @@ if (window.__azimuteGeoInitialized) {
         <strong>${title}</strong>
         ${subtitle ? `<div style="font-size:11px; color:#9E9A8F; margin-top:2px;">${subtitle}</div>` : ""}
         <div class="az-geo-popup-actions">
+          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('pe')">A PÉ</button>
+          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('carro')">CARRO</button>
           <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', false)">GERAR ROTA</button>
           ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover Chegada</button>` : ""}
           ${saveBtnHtml}
@@ -2103,8 +2125,8 @@ if (window.__azimuteGeoInitialized) {
       map.stop();
       map.resize();
       setFollowState(true);
-      setHeadingUpState(true);
-      refreshStabilizedHeading(true);
+      setHeadingUpState(Boolean(isNavigationStarted));
+      if (isNavigationStarted) refreshStabilizedHeading(true);
       const navPadTop = isNavigationStarted
         ? Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42)
         : 0;
@@ -2781,6 +2803,9 @@ if (window.__azimuteGeoInitialized) {
   window.azimuteGetActiveRouteDest = () => activeRouteDest || currentDestination;
 
   window.azimuteClearDestinationAndRoute = function () {
+    if (typeof window.azClearGeoSearchGeometry === "function") {
+      window.azClearGeoSearchGeometry();
+    }
     if (destMarker) {
       destMarker.remove();
       destMarker = null;
@@ -2823,6 +2848,109 @@ if (window.__azimuteGeoInitialized) {
       .toLowerCase()
       .trim();
   }
+
+  let _geoSearchGeomAbort = null;
+  function ensureGeoSearchHighlightLayers(targetMap) {
+    if (!targetMap || !targetMap.isStyleLoaded()) return false;
+    try {
+      if (!targetMap.getSource("az-search-geom-src")) {
+        targetMap.addSource("az-search-geom-src", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+      }
+      if (!targetMap.getLayer("az-search-poly-fill")) {
+        targetMap.addLayer({
+          id: "az-search-poly-fill",
+          type: "fill",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+          paint: { "fill-color": "#C5A869", "fill-opacity": 0.08 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-poly-outline")) {
+        targetMap.addLayer({
+          id: "az-search-poly-outline",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#C5A869", "line-width": 2.5, "line-opacity": 0.95 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-line-casing")) {
+        targetMap.addLayer({
+          id: "az-search-line-casing",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#010101", "line-width": 11, "line-opacity": 0.95 }
+        });
+      }
+      if (!targetMap.getLayer("az-search-line-core")) {
+        targetMap.addLayer({
+          id: "az-search-line-core",
+          type: "line",
+          source: "az-search-geom-src",
+          filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#C5A869", "line-width": 6, "line-opacity": 1 }
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  window.azClearGeoSearchGeometry = function () {
+    if (_geoSearchGeomAbort) { try { _geoSearchGeomAbort.abort(); } catch (_) {} _geoSearchGeomAbort = null; }
+    if (map && map.getSource && map.getSource("az-search-geom-src")) {
+      map.getSource("az-search-geom-src").setData({ type: "FeatureCollection", features: [] });
+    }
+  };
+
+  window.azShowGeoSearchGeometry = async function (opt) {
+    if (!opt) return;
+    window.azClearGeoSearchGeometry();
+    let g = opt.geojson || null;
+    if (!g || g.type === "Point") {
+      try {
+        _geoSearchGeomAbort = new AbortController();
+        const qStr = [opt.title, opt.subtitle, "Minas Gerais, Brasil"].filter(Boolean).join(", ");
+        const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=1&countrycodes=br&q=${encodeURIComponent(qStr)}`;
+        const res = await fetch(url, { signal: _geoSearchGeomAbort.signal });
+        if (res.ok) {
+          const arr = await res.json();
+          if (Array.isArray(arr) && arr[0] && arr[0].geojson && arr[0].geojson.type !== "Point") {
+            g = arr[0].geojson;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!g || g.type === "Point" || !map) return;
+    const drawGeom = function () {
+      if (!ensureGeoSearchHighlightLayers(map)) {
+        map.once("idle", drawGeom);
+        return;
+      }
+      map.getSource("az-search-geom-src").setData({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: g, properties: { title: opt.title || "" } }]
+      });
+      try {
+        const b = new maplibregl.LngLatBounds();
+        const walkCoords = function (c) {
+          if (Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number") b.extend(c);
+          else if (Array.isArray(c)) c.forEach(walkCoords);
+        };
+        walkCoords(g.coordinates);
+        if (!b.isEmpty()) map.fitBounds(b, { padding: 52, maxZoom: 17.2, duration: 450 });
+      } catch (_) {}
+    };
+    drawGeom();
+  };
 
   function formatPhotonItem(feat, fallbackQuery) {
     const props = (feat && feat.properties) || {};
@@ -3099,6 +3227,9 @@ if (window.__azimuteGeoInitialized) {
 
     if (options.length === 1) {
       showDestinationOnMap(options[0].title, options[0].subtitle, options[0].lat, options[0].lng);
+      if (typeof window.azShowGeoSearchGeometry === "function") {
+        window.azShowGeoSearchGeometry(options[0]);
+      }
     } else {
       renderSearchOptions(options);
       enrichSearchOptionsWithRoadMatrix(options);
@@ -3131,9 +3262,10 @@ if (window.__azimuteGeoInitialized) {
     }
 
     lastOrientationTickMs = nowMs;
+    if (!headingUpMode && !isNavigationStarted) return;
     const prevRaw = rawCompassHeading;
     rawCompassHeading = pushSmoothedCompass(incomingHeading);
-    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 6) {
       refreshStabilizedHeading(false);
     }
   }
@@ -7642,7 +7774,12 @@ if (document.readyState === "loading") {
   function renderBloodhoundLinesOnMaps(features) {
     const gj = { type: "FeatureCollection", features: features || [] };
     tac.maps.forEach(function (m) {
-      if (!canDrawOnMap(m)) return;
+      if (!canDrawOnMap(m)) {
+        if (m && typeof m.once === "function" && features && features.length > 0) {
+          m.once("idle", function () { renderBloodhoundLinesOnMaps(features); });
+        }
+        return;
+      }
       if (m.getSource("az-bloodhound-src")) {
         m.getSource("az-bloodhound-src").setData(gj);
       } else if (features && features.length > 0) {
@@ -7766,14 +7903,13 @@ if (document.readyState === "loading") {
 
   async function resolveBloodhoundGroundRoute(t, oLat, oLng) {
     if (!t || !Number.isFinite(t.lat) || !Number.isFinite(t.lng)) return;
-    const travelMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null);
+    let travelMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null);
     if (!travelMode) {
-      t._groundNeedMode = true;
-      t._groundCoords = null;
-      t._groundDistM = null;
-      t._groundFallback = false;
-      renderK9PopoverList();
-      return;
+      const quickDist = calcDistAndBearing(oLat, oLng, t.lat, t.lng).dist;
+      travelMode = quickDist <= 500 ? "pe" : "carro";
+      if (typeof window.azimuteSetTravelMode === "function") {
+        window.azimuteSetTravelMode(travelMode);
+      }
     }
     t._groundNeedMode = false;
 
@@ -14365,7 +14501,15 @@ if (document.readyState === "loading") {
     syncWaGroupHeaderAndMembers: function () { if (typeof window._azSyncWaGroupHeaderAndMembers === 'function') window._azSyncWaGroupHeaderAndMembers(); },
     openTeamCommsModal: function () { if (typeof window._azOpenTeamCommsModal === 'function') window._azOpenTeamCommsModal(); },
     startMapOrbitAround: function (lng, lat) { if (typeof window._azStartMapOrbitAround === 'function') window._azStartMapOrbitAround(lng, lat); },
-    openDroneMode: function (uid, coords) { if (typeof window._azOpenDroneMode === 'function') window._azOpenDroneMode(uid, coords); },
+    openDroneMode: function (uid, coords) {
+      if (typeof window._azOpenDroneMode === 'function') {
+        window._azOpenDroneMode(uid, coords);
+      } else if (typeof window.azimuteLoadDronesModule === 'function') {
+        window.azimuteLoadDronesModule().then(function () {
+          if (typeof window._azOpenDroneMode === 'function') window._azOpenDroneMode(uid, coords);
+        });
+      }
+    },
     syncStealthUi: function () { if (typeof window._azSyncStealthUi === 'function') window._azSyncStealthUi(); }
   });
 

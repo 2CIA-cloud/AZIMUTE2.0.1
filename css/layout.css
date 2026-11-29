@@ -13,7 +13,7 @@
         ::-webkit-scrollbar-thumb:hover { background: #C2B280; }
         .tactical-border { border: 1px solid rgba(194, 178, 128, 0.25); }
         .tactical-card { transition: all 0.2s ease-in-out; }
-        .tactical-card:hover { border-color: rgba(194, 178, 128, 0.6); box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.7); }
+        .tactical-card:hover { border-color: rgba(194, 178, 128, 0.6); box-shadow: none; }
 
         /* ANIMAÇÃO DE TRANSIÇÃO ESTILO APP SMARTPHONE */
         @keyframes appScreenSlide {
@@ -65,7 +65,7 @@
         body.mode-grid header.sticky {
             position: relative !important;
             top: auto !important;
-            box-shadow: none !important;
+            box-shadow: none;
         }
         body.mode-grid header.sticky >div:first-child {
             padding-top: 0.25rem !important;
@@ -175,7 +175,7 @@
             z-index: 45;
             background: rgba(23, 23, 23, 0.98);
             border-right: 1px solid rgba(194, 178, 128, 0.35);
-            box-shadow: 6px 0 24px -4px rgba(0, 0, 0, 0.75);
+            box-shadow: none;
             transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
             overflow-y: auto;
             overflow-x: hidden;
@@ -272,7 +272,7 @@
             background: #161616 !important;
             color: #8c8c8c !important;
             border: 1px solid #242424 !important;
-            box-shadow: none !important;
+            box-shadow: none;
         }
         #mobileBottomNav button i,
         #mobileBottomNav button svg {
@@ -297,7 +297,7 @@
             background: #1b1915 !important;
             color: #C5A869 !important;
             border: 1px solid #C5A869 !important;
-            box-shadow: inset 0 0 0 1px rgba(197, 168, 105, 0.2) !important;
+            box-shadow: none;
         }
         #mobileBottomNav button.bnav-active i,
         #mobileBottomNav button.bnav-active svg {
@@ -785,7 +785,7 @@
     border-radius: 999px !important;
     background: #0D0D0D !important;
     border: 2px solid #C5A869 !important;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.92) !important;
+    box-shadow: none;
     overflow: hidden !important;
     user-select: none;
     opacity: 1 !important;
@@ -978,8 +978,8 @@
     }
   }
   @keyframes azPttPulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.72), inset 0 2px 6px rgba(0, 0, 0, 0.65); }
-    50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0), inset 0 2px 6px rgba(0, 0, 0, 0.65); }
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: none; }
   }
   #azFloatingMapPttBtn, #azWaPttBtn, #azPttHoldBtn {
     transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease;
@@ -988,7 +988,7 @@
   }
   #azFloatingMapPttBtn:active, #azWaPttBtn:active, #azPttHoldBtn:active {
     transform: scale(0.94) !important;
-    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.78) !important;
+    box-shadow: none;
   }
   #azFloatingMapPttBtn.is-tx, #azWaPttBtn.is-tx, #azPttHoldBtn.is-tx {
     background: #DC2626 !important;
@@ -1018,7 +1018,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     color: #F2F0EA;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.96);
+    box-shadow: none;
   }
   #azAtakRightDock.is-open { display: flex !important; }
 
@@ -1064,7 +1064,7 @@
   /* Menu Hambúrguer Personalizável (Olho / Reordenar / Pastas / Ocultas) */
   #azAtakRightDock.is-organizing {
     border-color: #C5A869 !important;
-    box-shadow: -4px 0 28px rgba(197, 168, 105, 0.28) !important;
+    box-shadow: none;
   }
   #azDockOrgBar {
     display: none;
@@ -1300,7 +1300,7 @@
     flex-direction: column;
     gap: 7px;
     color: #FFFFFF;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.92);
+    box-shadow: none;
   }
   #azStrokeEditPopover.is-open { display: flex !important; }
 
@@ -1454,7 +1454,7 @@
   body.az-perf-noblur #azTacHudToast {
     background-color: rgba(16, 16, 16, 0.94);
     border-color: rgba(197, 168, 105, 0.35);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: none;
   }
 
   /* 2 & 5. Expandir/Reduzir (#azExpandMapScreenBtn) e Hambúrguer (#azAtakHamburgerBtn) + estados ativos */
@@ -1481,7 +1481,7 @@
     z-index: 100055 !important;
     background-color: #0D0D0D !important;
     border-color: #C5A869 !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65) !important;
+    box-shadow: none;
     opacity: 1 !important;
     visibility: visible !important;
   }
@@ -1491,19 +1491,19 @@
     background-color: #0D0D0D !important;
     color: #C5A869 !important;
     border: 1.5px solid #C5A869 !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: none;
   }
   body.az-perf-noblur #azGeoCenterFab.is-heading-up {
     background-color: #0D0D0D !important;
     color: #C5A869 !important;
     border: 1.5px solid #C5A869 !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: none;
   }
 
   body.az-perf-noblur .az-drone-stick-pad {
     background-color: #161616 !important;
     border-color: rgba(197, 168, 105, 0.35) !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: none;
   }
 
   body.az-perf-noblur #azMicroTelemetryHud,
@@ -1542,7 +1542,7 @@
     background-color: #161616 !important;
     border-color: rgba(197, 168, 105, 0.42) !important;
     color: #F2F0EA !important;
-    box-shadow: none !important;
+    box-shadow: none;
   }
   .az-drone-pill-btn.is-sky {
     background-color: #161616 !important;
@@ -1603,7 +1603,7 @@
     border: 1px solid rgba(197, 168, 105, 0.42) !important;
     border-radius: 8px !important;
     color: #F2F0EA !important;
-    box-shadow: none !important;
+    box-shadow: none;
     contain: layout paint;
   }
   .az-geo-cal-box, .az-geo-cfg-row {
@@ -1626,7 +1626,7 @@
     border: 1px solid rgba(197, 168, 105, 0.35) !important;
     background-color: #161616 !important;
     color: #F2F0EA !important;
-    box-shadow: none !important;
+    box-shadow: none;
   }
   .az-geo-btn.active, .az-atak-tool-btn.is-active {
     background-color: #C5A869 !important;

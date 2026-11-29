@@ -531,7 +531,12 @@
             const hudStreetLineEl = document.getElementById('azHudStreetLine');
             if (rChanEl) rChanEl.textContent = closestArea.rede;
             if (rAreaEl) rAreaEl.textContent = closestArea.unidade;
-            if (hudUnitLineEl) hudUnitLineEl.textContent = formatShortRedeName(closestArea.rede) + ' • ' + dtCompact;
+            if (hudUnitLineEl) {
+                const bpmCiaTxt = (closestArea.confirmed && closestArea.battalion)
+                    ? (closestArea.cia ? (closestArea.battalion + ' • ' + closestArea.cia) : closestArea.battalion)
+                    : formatShortRedeName(closestArea.rede);
+                hudUnitLineEl.textContent = bpmCiaTxt + ' • ' + dtCompact;
+            }
             if (hudStreetLineEl && azimuteLastStreet) {
                 hudStreetLineEl.textContent = azimuteLastStreet + (azimuteCurrentSuburb ? ' • ' + azimuteCurrentSuburb : '');
             }
